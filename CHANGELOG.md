@@ -4,6 +4,10 @@ This project follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+## [0.1.0-beta.2] - 2026-12-26
+
+- The Mac app is signed and checked by Apple, so it opens without the security warning.
+
 ## [0.1.0-beta.1] - 2026-12-26
 
 First public beta. Unofficial, and not affiliated with Kiwitechnics or Roland.
