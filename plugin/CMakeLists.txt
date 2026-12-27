@@ -3,12 +3,13 @@ cmake_minimum_required(VERSION 3.22)
 file(READ ${CMAKE_CURRENT_SOURCE_DIR}/../package.json PACKAGE)
 string(JSON FULL_VERSION GET ${PACKAGE} version)
 string(REGEX MATCH "^[0-9]+\\.[0-9]+\\.[0-9]+" VERSION ${FULL_VERSION})
-project(Kiwi106Plugin VERSION ${VERSION} LANGUAGES C CXX)
-set(CMAKE_CXX_STANDARD 20)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
+# These two count only when set before project().
 set(CMAKE_OSX_DEPLOYMENT_TARGET 11.0 CACHE STRING "")
 # Hosts such as Live 10 are Intel programs, also on an Apple silicon Mac.
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "")
+project(Kiwi106Plugin VERSION ${VERSION} LANGUAGES C CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # So that the plugin needs no Visual C++ runtime on the PC it is copied to.
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")

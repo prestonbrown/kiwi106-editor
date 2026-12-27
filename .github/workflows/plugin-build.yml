@@ -102,7 +102,7 @@ jobs:
           case "$RUNNER_OS" in
             Linux) tar -xzf packages/*.tar.gz -C unpacked
                    file=pluginval_Linux.zip sum=c01c49d8063965c4c2dea8324468336768f5c9139e0b1caebde14c2400b55352 ;;
-            Windows) unzip -q packages/*.zip -d unpacked
+            Windows) python -m zipfile -e packages/*.zip unpacked
                      file=pluginval_Windows.zip sum=c08e61ce3b96db41636f8ec7e76f4c7e2c13ebdac7fa1b5a1f52b4f32ec715ab ;;
             macOS) ditto -x -k packages/*.zip unpacked
                    file=pluginval_macOS.zip sum=3c4c533bda0c5059eea3ddaea752d757ee2025041f0f47e6bcb0e87f6082b29f ;;
@@ -110,7 +110,8 @@ jobs:
           curl -sSfL -o "pluginval/$file" "https://github.com/Tracktion/pluginval/releases/download/v1.0.4/$file"
           # macOS has shasum, the others sha256sum.
           if [ "$RUNNER_OS" = macOS ]; then check=(shasum -a 256 -c -); else check=(sha256sum -c -); fi
-          (cd pluginval && echo "$sum  $file" | "${check[@]}" && unzip -q "$file")
+          (cd pluginval && echo "$sum  $file" | "${check[@]}")
+          if [ "$RUNNER_OS" = Windows ]; then python -m zipfile -e "pluginval/$file" pluginval; else unzip -q "pluginval/$file" -d pluginval; fi
       - name: Check the plugin with pluginval
         if: runner.os != 'Windows'
         run: |
