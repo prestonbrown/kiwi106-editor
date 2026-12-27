@@ -88,6 +88,7 @@ private:
     void sendNotes();
     bool sendMove();
     void sendNext();
+    bool isQuiet() const;
     bool sendCheck();
     bool sendWhole();
     bool sendForWindow();
@@ -95,6 +96,7 @@ private:
     void send (const juce::MidiMessage&);
     void sendTrack (const juce::MidiMessage&);
     void sendSetting (int offset);
+    void expectSetting (const uint8_t* body, bool pair);
     void sendEndings (HeldNotes&);
     void ask (const juce::MidiMessage&, Asked, double timeout);
     void answerOverdue();

@@ -24,6 +24,7 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           test "$version" = "$(node -p 'require("./src-tauri/tauri.conf.json").version')"
+          test "$version" = "$(node -p 'require("./package.json").version')"
           awk -v v="[$version]" '/^## / { on = ($2 == v); next } on' CHANGELOG.md > notes.md
           grep -q . notes.md
       - name: Create the draft prerelease
@@ -36,6 +37,20 @@ jobs:
               --title "Kiwi-106 Editor ${GITHUB_REF_NAME#v}" --notes-file notes.md
           id=$(gh release view "$GITHUB_REF_NAME" --json databaseId --jq .databaseId)
           echo "id=$id" >> "$GITHUB_OUTPUT"
+
+  plugin:
+    needs: draft
+    permissions:
+      contents: write
+    uses: ./.github/workflows/plugin-build.yml
+    with:
+      release: true
+    secrets:
+      APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
 
   build:
     needs: draft

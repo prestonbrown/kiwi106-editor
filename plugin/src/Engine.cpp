@@ -25,6 +25,9 @@ constexpr int inquiryAnswerSize = 16;
 constexpr double settleMs = 15;
 /** Playing that never pauses holds a whole sound back no longer than this. */
 constexpr double longestHold = 250;
+/** Notes sent while the synth is answering can cut its answer short, and leave a USB MIDI interface cutting every later one
+    until it is unplugged. So the engine asks for a sound only when none has played for this long. */
+constexpr double quietMs = 1000;
 constexpr int mostFailures = 20;
 /** After this many whole sounds with no answer, there is no way back from the synth, or a broken one, and asking stops. */
 constexpr int mostUnanswered = 2;
@@ -518,6 +521,7 @@ void Engine::sendNotes()
     while (! keysFromWindow.empty() && ! cableFull())
     {
         send (keysFromWindow.front());
+        lastNote = juce::jmax (now(), busyUntil);
         windowHeld.sent (keysFromWindow.front());
         keysFromWindow.pop_front();
     }
@@ -540,6 +544,7 @@ void Engine::sendNext()
     if (sendForWindow()) return;
     if (! hasSound)
     {
+        if (! isQuiet()) return;
         askIdentity = ! idKnown;
         return ask (message (deviceId, requestEditBuffer, nullptr, 0), Asked::sound, answerTimeout);
     }
@@ -563,10 +568,13 @@ void Engine::answerOverdue()
     askIdentity = true;
 }
 
-/** Reads a whole sound back once the synth has had time to take it. True while that is still to come. */
+bool Engine::isQuiet() const { return ! trackHeld.anyNote() && ! windowHeld.anyNote() && now() - lastNote > quietMs; }
+
+/** Reads a whole sound back once the synth has had time to take it and no notes are playing. True while it waits only for
+    the synth: during notes everything else goes on. */
 bool Engine::sendCheck()
 {
-    if (! checkAt) return false;
+    if (! checkAt || ! isQuiet()) return false;
     if (now() < *checkAt) return true;
     checkAt.reset();
     ask (message (deviceId, requestEditBuffer, nullptr, 0), Asked::check, answerTimeout);
@@ -596,6 +604,14 @@ bool Engine::sendWhole()
     return true;
 }
 
+/** The synth is to hold this setting when the sound sent before it is read back. */
+void Engine::expectSetting (const uint8_t* body, bool pair)
+{
+    const int offset = body[0];
+    if (pair) sent[offset] = body[1];
+    sent[offset + (pair ? 1 : 0)] = body[2];
+}
+
 /** Sends the byte or pair of bytes at this offset, with the plugin's own values for every setting in it. */
 void Engine::sendSetting (int offset)
 {
@@ -608,6 +624,7 @@ void Engine::sendSetting (int offset)
     }
     updatePatch();
     const uint8_t body[] { (uint8_t) offset, pair ? patch[offset] : (uint8_t) 0, pair ? patch[offset + 1] : patch[offset] };
+    expectSetting (body, pair);
     send (message (deviceId, setting, body, sizeof body));
 }
 
@@ -657,7 +674,10 @@ bool Engine::sendForWindow()
             sendSetting (offset);
             return true;
         }
+        if (offset + 1 < patchSize) expectSetting (bodyOf (m), true);
     }
+    // The synth holds another sound after these.
+    if (command == requestPatch || command == editBuffer) checkAt.reset();
     if (command == requestEditBuffer || command == requestPatch)
     {
         windowReadAt = now();

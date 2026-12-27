@@ -149,3 +149,8 @@ void HeldNotes::clear()
     notes = {};
     pedals = {};
 }
+
+bool HeldNotes::anyNote() const
+{
+    return std::any_of (notes.begin(), notes.end(), [] (const auto& channel) { return channel.any(); });
+}

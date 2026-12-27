@@ -281,6 +281,7 @@ static void automationWithNoAnswer()
     expect (desk.hears (60), "notes are played");
     // Moved before the sound was known, so newer than the sound that now comes.
     desk.synth.change ([] (auto& s) { s.silent = false; });
+    block (*p, { off (60) });
     expect (waitFor ([&] { return (desk.synth.look().working[96] & 15) == 15 && desk.cutoff() == 2000; }), "the automated settings arrive once the sound is known");
     expectSame (desk.name(), "PRECIOUS UNSAVED", "the working sound then");
 }
@@ -330,6 +331,37 @@ static void songReachesTheWindow()
     if (shown) expectSame (nameOf (*shown), "OTHER SONG", "its name");
     if (shown) expectSame (cutoffOf (*shown), 777, "its cutoff");
     expect (! w.hostSound().has_value(), "it is told once");
+}
+
+/** Notes going out while the synth answers can cut the answer short. */
+static void noQuestionsDuringNotes()
+{
+    Desk desk;
+    auto p = makePlugin();
+    expect (isReady (*p), "the plugin takes the synth's sound");
+    const auto asked = [&] { return desk.synth.look().count (3); };
+    const int before = asked();
+    for (int i = 0; i < 24; ++i)
+    {
+        block (*p, { on (60) });
+        if (i % 6 == 2) automate (*p, "arpEnable", i % 12 == 2 ? 1.0f : 0.0f);
+        // As if the last whole sound had come in damaged.
+        if (i == 23) desk.synth.change ([] (auto& s) { s.working = makeSound ("DAMAGED", 77); });
+        automate (*p, "vcfResonance", (float) i / 24);
+        pump (60);
+        block (*p, { off (60) });
+        pump (40);
+    }
+    expectSame (desk.synth.look().count (4), 4, "whole sounds sent during the notes");
+    expectSame (asked(), before, "sounds asked for during the notes");
+    block (*p, { on (61) });
+    pump (1500);
+    expectSame (asked(), before, "sounds asked for during a held note");
+    block (*p, { off (61) });
+    expect (waitFor ([&] { return desk.name() == "PRECIOUS UNSAVED"; }), "the sound is checked and sent again after the notes");
+    pump (1500);
+    expect (asked() > before, "the sound was asked for after the notes");
+    expect (saved (*p) == desk.synth.look().working, "the synth holds the song's sound");
 }
 
 static void damagedSong()
@@ -758,6 +790,7 @@ static const Case cases[] {
     { "song-before-the-answer", songBeforeTheAnswer },
     { "song-before-the-window-reads", songBeforeTheWindowReads },
     { "song-reaches-the-window", songReachesTheWindow },
+    { "no-questions-during-notes", noQuestionsDuringNotes },
     { "damaged-song", damagedSong },
     { "two-copies", twoCopies },
     { "other-device-id", otherDeviceId },

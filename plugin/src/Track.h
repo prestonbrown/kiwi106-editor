@@ -69,6 +69,7 @@ public:
     /** What lets go of all of them. */
     std::vector<juce::MidiMessage> endings() const;
     void clear();
+    bool anyNote() const;
 
 private:
     std::array<std::bitset<128>, 16> notes, pedals;

@@ -10,8 +10,12 @@ set(CMAKE_OSX_DEPLOYMENT_TARGET 11.0 CACHE STRING "")
 # Hosts such as Live 10 are Intel programs, also on an Apple silicon Mac.
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "")
 
+# So that the plugin needs no Visual C++ runtime on the PC it is copied to.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
 include(FetchContent)
-FetchContent_Declare(JUCE GIT_REPOSITORY https://github.com/juce-framework/JUCE GIT_TAG 91ad83ae34a81e0833b1a2b0866f54846370ae53) # 8.0.15
+FetchContent_Declare(JUCE GIT_REPOSITORY https://github.com/juce-framework/JUCE GIT_TAG 91ad83ae34a81e0833b1a2b0866f54846370ae53 # 8.0.15
+  PATCH_COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_SOURCE_DIR}/juce-linux.cmake)
 FetchContent_MakeAvailable(JUCE)
 
 set(FORMATS VST3)

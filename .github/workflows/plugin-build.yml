@@ -1,0 +1,166 @@
+# Builds the plugin on Linux, Windows and macOS, packs each download and checks what unpacks from it.
+# The downloads leave the runner only as files of a draft release.
+name: Plugin build
+
+on:
+  workflow_call:
+    inputs:
+      release:
+        description: Attach the downloads to the draft release of the pushed tag
+        type: boolean
+        default: false
+      picture:
+        description: Keep a picture of the plugin's window on Windows
+        type: boolean
+        default: false
+    secrets:
+      APPLE_CERTIFICATE:
+      APPLE_CERTIFICATE_PASSWORD:
+      APPLE_ID:
+      APPLE_PASSWORD:
+      APPLE_TEAM_ID:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-2022, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install system packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libfreetype-dev libfontconfig1-dev libgtk-3-dev libwebkit2gtk-4.1-dev \
+            libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev xvfb openbox
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Configure
+        env:
+          TRIAL_HOST: ${{ inputs.picture && runner.os == 'Windows' && 'ON' || 'OFF' }}
+        run: |
+          args=(-DCMAKE_BUILD_TYPE=Release -DKIWI106_TRIAL_HOST="$TRIAL_HOST")
+          if [ "$RUNNER_OS" = Windows ]; then
+            nuget install Microsoft.Web.WebView2 -Version 1.0.3485.44 -OutputDirectory webview2
+            args+=(-G "Visual Studio 17 2022" -A x64 "-DJUCE_WEBVIEW2_PACKAGE_LOCATION=${GITHUB_WORKSPACE//\\//}/webview2")
+          fi
+          cmake -S plugin -B build "${args[@]}"
+      - run: cmake --build build --config Release --parallel 4
+      - name: Pack the download
+        if: runner.os != 'macOS'
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then python=python; else python=python3; fi
+          "$python" -I scripts/package-plugin.py build packages
+      # Without the secrets the bundles are signed ad hoc.
+      - name: Sign, notarize and pack the download
+        if: runner.os == 'macOS'
+        env:
+          CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          ID: ${{ secrets.APPLE_ID }}
+          PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -z "$CERTIFICATE" ]; then
+            echo "::warning::Mac plugin is not signed"
+          else
+            for name in CERTIFICATE_PASSWORD ID PASSWORD TEAM_ID; do
+              [ -n "${!name}" ] || { echo "::error::Secret APPLE_$name is missing"; exit 1; }
+            done
+            keychain="$RUNNER_TEMP/plugin.keychain-db"
+            certificate="$RUNNER_TEMP/certificate.p12"
+            trap 'rm -f "$certificate"; security delete-keychain "$keychain" 2>/dev/null || true' EXIT
+            key=$(openssl rand -hex 24)
+            security create-keychain -p "$key" "$keychain"
+            security set-keychain-settings -lut 21600 "$keychain"
+            security unlock-keychain -p "$key" "$keychain"
+            printf '%s' "$CERTIFICATE" | base64 --decode > "$certificate"
+            security import "$certificate" -k "$keychain" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign >/dev/null
+            security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$key" "$keychain" >/dev/null
+            security list-keychains -d user -s "$keychain" login.keychain-db
+            xcrun notarytool store-credentials plugin --keychain "$keychain" \
+              --apple-id "$ID" --password "$PASSWORD" --team-id "$TEAM_ID" >/dev/null
+            export MACOS_SIGN_IDENTITY="Developer ID Application"
+            export MACOS_NOTARY_PROFILE=plugin MACOS_NOTARY_KEYCHAIN="$keychain"
+          fi
+          python3 -I scripts/package-plugin.py build packages
+      - name: Unpack the download and get pluginval
+        run: |
+          mkdir unpacked pluginval
+          case "$RUNNER_OS" in
+            Linux) tar -xzf packages/*.tar.gz -C unpacked
+                   file=pluginval_Linux.zip sum=c01c49d8063965c4c2dea8324468336768f5c9139e0b1caebde14c2400b55352 ;;
+            Windows) unzip -q packages/*.zip -d unpacked
+                     file=pluginval_Windows.zip sum=c08e61ce3b96db41636f8ec7e76f4c7e2c13ebdac7fa1b5a1f52b4f32ec715ab ;;
+            macOS) ditto -x -k packages/*.zip unpacked
+                   file=pluginval_macOS.zip sum=3c4c533bda0c5059eea3ddaea752d757ee2025041f0f47e6bcb0e87f6082b29f ;;
+          esac
+          curl -sSfL -o "pluginval/$file" "https://github.com/Tracktion/pluginval/releases/download/v1.0.4/$file"
+          # macOS has shasum, the others sha256sum.
+          if [ "$RUNNER_OS" = macOS ]; then check=(shasum -a 256 -c -); else check=(sha256sum -c -); fi
+          (cd pluginval && echo "$sum  $file" | "${check[@]}" && unzip -q "$file")
+      - name: Check the plugin with pluginval
+        if: runner.os != 'Windows'
+        run: |
+          plugin=$(echo "$PWD"/unpacked/*/"Kiwi-106 Editor.vst3")
+          if [ "$RUNNER_OS" = Linux ]; then
+            # The plugin's window needs a window manager.
+            xvfb-run -a sh -c 'openbox >/dev/null 2>&1 & sleep 2; exec pluginval/pluginval --strictness-level 5 --validate "$1"' sh "$plugin"
+          else
+            pluginval/pluginval.app/Contents/MacOS/pluginval --strictness-level 5 --validate "$plugin"
+          fi
+      - name: Check the plugin with pluginval
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $plugin = Resolve-Path 'unpacked/*/Kiwi-106 Editor.vst3'
+          $p = Start-Process pluginval/pluginval.exe -ArgumentList '--strictness-level 5', '--validate', "`"$plugin`"" -Wait -PassThru -NoNewWindow
+          if ($p.ExitCode) { throw "pluginval: $($p.ExitCode)" }
+      - name: Check the AU with auval
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p "$HOME/Library/Audio/Plug-Ins/Components"
+          cp -R unpacked/*/"Kiwi-106 Editor.component" "$HOME/Library/Audio/Plug-Ins/Components/"
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          for try in 1 2 3 4 5 6; do
+            auval -a | grep -q "Kw06 Kuip" && break
+            sleep 5
+          done
+          auval -v aumu Kw06 Kuip
+      - name: Take a picture of the window
+        if: inputs.picture && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $plugin = Resolve-Path 'unpacked/*/Kiwi-106 Editor.vst3'
+          $hostApp = Get-ChildItem build -Recurse -Filter TrialHost.exe | Select-Object -First 1
+          $p = Start-Process $hostApp.FullName -ArgumentList "`"$plugin`"", 'window', '40' -PassThru -NoNewWindow
+          Start-Sleep 25
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $area = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          $picture = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+          [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
+          $picture.Save("$PWD/window.png")
+          if (-not $p.WaitForExit(60000)) { throw 'TrialHost did not end' }
+          if ($p.ExitCode) { throw "TrialHost: $($p.ExitCode)" }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.picture && runner.os == 'Windows'
+        with:
+          name: window
+          path: window.png
+      - name: Attach the download to the draft release
+        if: inputs.release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" packages/* --clobber

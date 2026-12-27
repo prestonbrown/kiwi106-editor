@@ -10,10 +10,11 @@ the track's notes on the synth, lets the program automate every patch setting, a
     cmake -S plugin -B <build folder> -G Ninja -DCMAKE_BUILD_TYPE=Release
     cmake --build <build folder>
 
-JUCE is downloaded by CMake. `-DFETCHCONTENT_SOURCE_DIR_JUCE=<folder>` uses a copy that is already there.
+JUCE is downloaded by CMake. `-DFETCHCONTENT_SOURCE_DIR_JUCE=<folder>` uses a copy that is already there;
+on Linux run `cmake -P <repository>/plugin/juce-linux.cmake` in it once.
 On Windows, run this in a Visual Studio developer prompt, and get WebView2 first:
 `nuget install Microsoft.Web.WebView2 -Version 1.0.3485.44 -OutputDirectory <folder>`, then add
-`-DJUCE_WEBVIEW2_PACKAGE_LOCATION=<folder>` to the first `cmake` command. `.github/workflows/plugin.yml` does the same.
+`-DJUCE_WEBVIEW2_PACKAGE_LOCATION=<folder>` to the first `cmake` command. `.github/workflows/plugin-build.yml` does the same.
 JUCE is used under the AGPLv3, which may be combined with this project's GPL.
 
 ## How it works
@@ -38,8 +39,9 @@ JUCE is used under the AGPLv3, which may be combined with this project's GPL.
   setting's automation off for such a move, so other changes are made without reporting any. Values a host sends back late
   during a move are ignored.
 - The window shows the plugin's sound when it opens, and a sound the host opens later. The Manual key reads the synth's.
-- After a whole sound the engine reads it back, and sends it again when it differs. With no answer twice in a row it stops
-  asking and only sends. With two copies on one synth it does not check.
+- After a whole sound the engine reads it back, and sends it again when it differs. It waits with that until no note has
+  played for a second, because notes sent during an answer can cut the answer short. With no answer twice in a row it
+  stops asking and only sends. With two copies on one synth it does not check.
 - With no sound known, only the track's notes, bends and controllers go out.
 
 ### Ports
@@ -51,16 +53,22 @@ JUCE is used under the AGPLv3, which may be combined with this project's GPL.
 - The synth is asked for its device ID after each connection.
 - Notes keep the MIDI channel the host gives them. The window hears of each one as it leaves, to move its drawings.
 
-## Install a build
+## Install
+
+A release will have one download a system, with the plugin, a README.txt and the license texts. Copy the plugin here, then
+restart the music program.
 
 | System | Folder |
 |---|---|
 | Linux | `~/.vst3` |
+| Windows | `C:\Program Files\Common Files\VST3` |
 | macOS, VST3 | `~/Library/Audio/Plug-Ins/VST3` |
 | macOS, AU | `~/Library/Audio/Plug-Ins/Components` |
 
-On a Mac, sign each bundle after copying it, or macOS does not list it: `codesign --force --deep -s - <bundle>`.
-The build holds Apple and Intel code, since Live 10 is an Intel program. Restart the music program after each new build.
+On Linux the window needs WebKitGTK 4.1 (`libwebkit2gtk-4.1-0`, on Fedora `webkit2gtk4.1`).
+
+Your own build on a Mac: sign each bundle after copying it, or macOS does not list it: `codesign --force --deep -s - <bundle>`.
+It holds Apple and Intel code, since Live 10 is an Intel program.
 
 ## Tests
 
@@ -95,7 +103,7 @@ Results on 2026-12-27, firmware 2.04:
 | A setting moved in the window can be automated | not tried | not tried | works |
 | Reconnects after a replug | not tried | not tried | works |
 
-Live 10.1 Lite also loads the VST3 and shows its window. Windows has not been tried.
+Live 10.1 Lite also loads the VST3 and shows its window. On Windows it builds, passes pluginval at level 5 and shows its window; no synth or music program has been tried there.
 
 Timing on Linux, blocks of 256 at 48 kHz, cutoff moved in every block with eighth notes:
 
@@ -109,11 +117,10 @@ Timing on Linux, blocks of 256 at 48 kHz, cutoff moved in every block with eight
 
 ## Known problems
 
-- **Whole sounds during heavy playing.** Notes just before a whole sound can cost the synth bytes of it, on Linux and on a
-  Mac, also without the plugin. Reading back and sending again helps only while the synth's replies arrive whole.
-- **Replies cut to three bytes** (`F0 00 21`). Seen with one USB MIDI interface (552d:4348) after heavy playing, and on a
-  Mac each time a whole sequence is read. Sending still works, but the window cannot connect. Unplugging the
-  interface clears it; resetting it from software does not. Another interface would show whether it or the synth is at fault.
+- **Do not read from the synth while the track plays.** Notes sent during an answer can cut it short. After that, one USB
+  MIDI interface (552d:4348) cut every reply to three bytes (`F0 00 21`) until it was unplugged; others have not been tried.
+  Playing still works then, but the window cannot connect. The plugin asks for nothing by itself during notes. Opening the
+  window, Connect, Manual, and reading or backing up the library do.
 - **No settings are sent until the sound is known**, from the synth or from a song. Several settings share a byte, so one
   cannot be sent without the rest. With only the cable to the synth connected, a new song plays notes and nothing else.
 - Choosing ports needs both cables, as a Kiwi-106 has to answer. After that the one to the synth is enough for notes and songs.
