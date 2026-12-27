@@ -74,7 +74,8 @@ It runs about 0.3% slow at the settings in the middle.
 - **It can follow a key.** With auto-transpose on, key-down play off and transpose reset off, tapping a key moves the
   whole sequence by that key minus C4 and it keeps its place. With key-down play on, each press restarts it.
 - A transpose loaded with the patch is not used until a key is tapped.
-- The tapped key sounds as well.
+- The tapped key sounds as well, over the sequence. With velocity to volume at 3, a tap at velocity 1 moves the sequence
+  silently. Tap about 20 ms before the bar so the first note already plays in the new key.
 - Notes on MIDI OUT are the stored ones, not transposed.
 - Every step moves on to the next voice, whichever of the six note slots it is in.
 

@@ -6,6 +6,8 @@
     value: number;
     max: number;
     label?: string;
+    /** What a screen reader calls it, where the label alone is not enough. */
+    name?: string;
     /** Printed scale: 0-10, or the HPF's 0-3. */
     scale?: 'ten' | 'hpf';
     onchange: (v: number) => void;
@@ -15,7 +17,7 @@
     /** The cap has gone missing: just the metal post it pushed onto. */
     capless?: boolean;
   }
-  let { value, max, label = '', scale = 'ten', onchange, height = 118, bare = false, capless = false }: Props = $props();
+  let { value, max, label = '', name, scale = 'ten', onchange, height = 118, bare = false, capless = false }: Props = $props();
 
   const capHeight = $derived(bare ? 12 : 18);
 
@@ -62,7 +64,7 @@
     class={['fader-body', { 'is-dragging': dragging }]}
     role="slider"
     tabindex="0"
-    aria-label={plainLabel}
+    aria-label={name ?? plainLabel}
     aria-valuemin={0}
     aria-valuemax={max}
     aria-valuenow={value}

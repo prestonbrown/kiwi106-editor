@@ -13,7 +13,7 @@
   import SlotNames from './SlotNames.svelte';
   import { layout } from './layout.svelte';
   import ModernPanel from './modern/ModernPanel.svelte';
-  import { def, max, panel, set, val } from './patchValues.svelte';
+  import { def, max, set, val } from './patchValues.svelte';
 
   // The Patch page: the synth's own panel, then the settings it has no control for.
   interface Props {
@@ -39,7 +39,7 @@
 
 {#if layout.view !== 'essential'}
   <div class="kp-extras">
-    <PanelShell designWidth={compact ? 900 : 1880}>
+    <PanelShell designWidth={compact ? 920 : 1880}>
       <PanelBoard variant="sub">
   <div class="kp-ext">
     <PanelSection title="DCO MOD">
@@ -108,20 +108,32 @@
         </PanelSwitch>
       </PanelSection>
 
-    <PanelSection title="LFO {panel.slot}">
-        <PanelSwitch title={panel.slot === 2 ? 'Plus stops LFO 2 unless it is synced (firmware 2.04)' : undefined} up={val(`lfo${panel.slot}Mode`) === 0} onchange={(up) => set(`lfo${panel.slot}Mode`)(up ? 0 : 1)}>
+    {#each [1, 2] as const as n (n)}
+      <PanelSection title="LFO {n}">
+        {#if n === 2}
+          <Fader height={tall} label="RATE" name="LFO 2 rate" value={val('lfo2Rate')} max={4095} onchange={set('lfo2Rate')} />
+          <Fader height={tall} label="DELAY" name="LFO 2 delay" value={val('lfo2Delay')} max={4095} onchange={set('lfo2Delay')} />
+        {/if}
+        <PanelSwitch title={n === 2 ? 'Plus stops LFO 2 unless it is synced (firmware 2.04)' : undefined} up={val(`lfo${n}Mode`) === 0} onchange={(up) => set(`lfo${n}Mode`)(up ? 0 : 1)}>
           {#snippet upLabel()}NORM{/snippet}
           {#snippet downLabel()}PLUS{/snippet}
         </PanelSwitch>
         <Stepper
           label="Sync"
-          value={val(`lfo${panel.slot}Sync`)}
-          max={max(`lfo${panel.slot}Sync`)}
-          onchange={set(`lfo${panel.slot}Sync`)}
+          value={val(`lfo${n}Sync`)}
+          max={max(`lfo${n}Sync`)}
+          onchange={set(`lfo${n}Sync`)}
           display={(v) => (v === 0 ? '--' : String(v))}
           legend={(v) => SYNC[v]}
         />
       </PanelSection>
+    {/each}
+
+    <PanelSection title="ENV 2">
+      {#each ['Attack', 'Decay', 'Sustain', 'Release'] as const as s (s)}
+        <Fader height={tall} label={s[0]} name="ENV 2 {s.toLowerCase()}" value={val(`env2${s}`)} max={4095} onchange={set(`env2${s}`)} />
+      {/each}
+    </PanelSection>
 
     <PanelSection title="VOICE">
         <Fader height={tall} label="DETUNE" value={val('detune')} max={4095} onchange={set('detune')} />
@@ -137,6 +149,23 @@
           {/if}
         </PanelSection>
 
+    <PanelSection title="SEQUENCE / PATTERN">
+        <Stepper label="Tempo" value={val('patchTempo')} max={255} onchange={set('patchTempo')} digits={3} display={(v) => (v === 0 ? '---' : clockByteToBpm(v).toFixed(0))} legend={(v) => (v === 0 ? 'GLOBAL' : 'BPM')} />
+        <Stepper label="Seq rate" value={val('seqClockDivide')} max={max('seqClockDivide')} onchange={set('seqClockDivide')} display={(v) => String(v + 1)} legend={(v) => CLOCK_DIVIDE[v]} />
+        <SlotNames />
+        <Stepper label="Transpose" value={val('seqTranspose')} max={36} onchange={set('seqTranspose')} digits={3} display={(v) => String(v - 12)} legend={() => (val('seqAutoTranspose') ? 'SEMITONES' : 'NEEDS AUTO')} />
+        <div class="kp-keys kp-keys-tight">
+          <PanelButton color="blue" led={val('seqKeyDownPlay') === 1} onclick={() => set('seqKeyDownPlay')(1 - val('seqKeyDownPlay'))} width={40}>
+            {#snippet top()}KEY<br />DOWN{/snippet}
+          </PanelButton>
+          <PanelButton color="blue" led={val('seqAutoTranspose') === 1} onclick={() => set('seqAutoTranspose')(1 - val('seqAutoTranspose'))} width={40}>
+            {#snippet top()}AUTO<br />TRANS{/snippet}
+          </PanelButton>
+          <PanelButton color="blue" led={val('seqTransposeReset') === 1} onclick={() => set('seqTransposeReset')(1 - val('seqTransposeReset'))} width={40}>
+            {#snippet top()}TRANS<br />RESET{/snippet}
+          </PanelButton>
+        </div>
+    </PanelSection>
 
     <PanelSection title="ARPEGGIO">
         <div class="kp-group">
@@ -161,24 +190,6 @@
         </div>
         <Stepper label="Rate" value={val('arpClockDivide')} max={max('arpClockDivide')} onchange={set('arpClockDivide')} display={(v) => String(v + 1)} legend={(v) => CLOCK_DIVIDE[v]} />
       </PanelSection>
-
-    <PanelSection title="SEQUENCE / PATTERN">
-        <Stepper label="Tempo" value={val('patchTempo')} max={255} onchange={set('patchTempo')} digits={3} display={(v) => (v === 0 ? '---' : clockByteToBpm(v).toFixed(0))} legend={(v) => (v === 0 ? 'GLOBAL' : 'BPM')} />
-        <Stepper label="Seq rate" value={val('seqClockDivide')} max={max('seqClockDivide')} onchange={set('seqClockDivide')} display={(v) => String(v + 1)} legend={(v) => CLOCK_DIVIDE[v]} />
-        <SlotNames />
-        <Stepper label="Transpose" value={val('seqTranspose')} max={36} onchange={set('seqTranspose')} digits={3} display={(v) => String(v - 12)} legend={() => (val('seqAutoTranspose') ? 'SEMITONES' : 'NEEDS AUTO')} />
-        <div class="kp-keys kp-keys-tight">
-          <PanelButton color="blue" led={val('seqKeyDownPlay') === 1} onclick={() => set('seqKeyDownPlay')(1 - val('seqKeyDownPlay'))} width={40}>
-            {#snippet top()}KEY<br />DOWN{/snippet}
-          </PanelButton>
-          <PanelButton color="blue" led={val('seqAutoTranspose') === 1} onclick={() => set('seqAutoTranspose')(1 - val('seqAutoTranspose'))} width={40}>
-            {#snippet top()}AUTO<br />TRANS{/snippet}
-          </PanelButton>
-          <PanelButton color="blue" led={val('seqTransposeReset') === 1} onclick={() => set('seqTransposeReset')(1 - val('seqTransposeReset'))} width={40}>
-            {#snippet top()}TRANS<br />RESET{/snippet}
-          </PanelButton>
-        </div>
-    </PanelSection>
 
     <PanelSection title="PERFORMANCE">
         {#each [['at', 'AFTERTOUCH'], ['mw', 'MOD WHEEL']] as [p, title] (p)}

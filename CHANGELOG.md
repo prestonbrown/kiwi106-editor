@@ -4,6 +4,8 @@ This project follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+- Envelope 2 and LFO 2 have their own sliders in the Full and Medium views, so you can work on both without changing pages.
+
 ## [0.1.0-beta.2] - 2026-12-26
 
 - The Mac app is signed and checked by Apple, so it opens without the security warning.
