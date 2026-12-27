@@ -4,7 +4,16 @@ This project follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+## [0.2.0-beta.1] - 2026-12-27
+
+- A Sequence page: draw sequences on a grid while they play, record steps from the keys, set levels for MIDI OUT, and store them in any slot.
+- Settings such as cutoff, glide and envelope times can change from step to step. These changes play from the editor; the synth cannot store them.
+- Patterns can be edited, named and stored.
+- **Write** can store in another place: press it, choose the number or the keys, and press it again.
+- Sequences can be opened from and saved to MIDI files.
 - Envelope 2 and LFO 2 have their own sliders in the Full and Medium views, so you can work on both without changing pages.
+- A [manual](https://prestonbrown.github.io/kiwi106-editor/manual/), and seven more [tutorials](https://prestonbrown.github.io/kiwi106-editor/learn/): two pads, two bass lines, and three made with the Sequence page.
+- Fixed in the tutorials: a rest in the octave bass download, and the advice on glide. Higher values glide more slowly.
 
 ## [0.1.0-beta.2] - 2026-12-26
 

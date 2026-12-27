@@ -39,6 +39,13 @@ The Pages workflow publishes `main` to GitHub Pages. The repository's Pages sour
 
 ## Releasing
 
-1. Set the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`.
-2. Add a `## [<version>] - <date>` section to `CHANGELOG.md` and a `<release>` to the metainfo file in `src-tauri/linux/`.
-3. Push a `v<version>` tag. The Release workflow builds the installers into a draft prerelease.
+1. Set the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`. Then run `npm install --package-lock-only`
+   and `cargo update --workspace --offline` in `src-tauri/`, so both lock files follow.
+2. Give the Unreleased part of `CHANGELOG.md` a `## [<version>] - <date>` heading. It becomes the release notes.
+   Add a `<release>` to the metainfo file in `src-tauri/linux/`, with `~` where the version has `-`.
+3. Push `main` and wait for CI to pass. Then push a `v<version>` tag.
+4. The Release workflow tests, then builds the installers into a draft prerelease. It takes 10 to 20 minutes.
+5. Check the draft: AppImage, `.deb`, `.rpm`, Windows installer and Mac `.dmg`, all with the new version. Start one of them.
+6. Publish it: `gh release edit v<version> --draft=false`. Leave it marked as a prerelease while the project is in beta.
+
+New features raise the middle number (0.1 to 0.2). Fixes alone raise the beta number.

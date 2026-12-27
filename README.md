@@ -5,6 +5,7 @@ A patch editor and librarian for the Kiwitechnics Kiwi-106 upgrade to the Roland
 ## Try it in your browser
 
 - [Home page](https://prestonbrown.github.io/kiwi106-editor/)
+- [Manual](https://prestonbrown.github.io/kiwi106-editor/manual/)
 - [Tutorials](https://prestonbrown.github.io/kiwi106-editor/learn/)
 - [Open the editor](https://prestonbrown.github.io/kiwi106-editor/app/)
 - [Look around with the demo synth](https://prestonbrown.github.io/kiwi106-editor/app/?demo), no hardware needed
@@ -105,7 +106,10 @@ switch on until you mean to store.
 - The Modern view: every patch setting on one page, with typed values, undo, A/B, find and on-screen keys.
 - Front panel views in Essential, Medium and Full layouts.
 - Opening Juno-106 patch files: one patch into the edit buffer, or a bank into the library.
-- Showing pattern and sequence names.
+- Drawing sequences and patterns on a grid while they play, recording steps from the keys, and storing them.
+- Changing settings such as cutoff and glide from step to step, with the editor connected.
+- Opening sequences from MIDI files, and saving them.
+- Storing a patch in another place.
 - Editing global settings.
 - Reading, storing, importing and exporting patches as `.syx` files.
 - Loading a sequence file into the synth's edit buffer.
@@ -134,6 +138,7 @@ and MIDI interface.
 - [Notes on how the Kiwi-106 behaves](docs/kiwi-106-field-notes.md)
 - [Building from source](docs/DEVELOPMENT.md)
 - [Changelog](CHANGELOG.md)
+- [Rules for AI tools and contributors](AGENTS.md). Much of this code is written with Claude Code, then tested on a real Kiwi-106.
 
 ## License
 

@@ -1,6 +1,6 @@
 [package]
 name = "kiwi106-editor"
-version = "0.1.0-beta.2"
+version = "0.2.0-beta.1"
 edition = "2021"
 rust-version = "1.95"
 description = "Patch editor and librarian for the Kiwi-106"
