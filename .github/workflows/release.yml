@@ -51,7 +51,7 @@ jobs:
           - os: windows-2022
             targets: ''
             args: --bundles nsis
-          - os: macos-15
+          - os: macos-15-intel
             targets: aarch64-apple-darwin,x86_64-apple-darwin
             args: --target universal-apple-darwin --bundles dmg
     runs-on: ${{ matrix.os }}
