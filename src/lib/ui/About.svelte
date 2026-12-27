@@ -1,6 +1,6 @@
 <script lang="ts">
   import { APP_NAME, LICENSE, LINKS, NOTICE, VERSION } from '../about';
-  import { about } from './about.svelte';
+  import { about } from './aboutState.svelte';
 
   // The desktop app's window opens no other pages, so there the addresses are shown to be copied.
   const desktop = 'isTauri' in globalThis;

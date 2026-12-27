@@ -1,7 +1,7 @@
 <script lang="ts" generics="T extends string">
   import { app } from '../../state.svelte';
   import ConnectBar from '../ConnectBar.svelte';
-  import { about } from '../about.svelte';
+  import { about } from '../aboutState.svelte';
   import ConnectStatus from '../ConnectStatus.svelte';
   import KeptNotice from '../KeptNotice.svelte';
   import LinkLights from '../LinkLights.svelte';

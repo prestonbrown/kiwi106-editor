@@ -1,6 +1,6 @@
 <script lang="ts">
   import { app } from '../state.svelte';
-  import { about } from './about.svelte';
+  import { about } from './aboutState.svelte';
   import ClockMenu from './ClockMenu.svelte';
   import ConnectStatus from './ConnectStatus.svelte';
   import KeptNotice from './KeptNotice.svelte';
