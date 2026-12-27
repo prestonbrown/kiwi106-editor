@@ -185,6 +185,16 @@
   color: var(--mv-ink);
 }
 
+.mv-display.is-target {
+  outline: 2px solid var(--kiwi-red);
+}
+
+.mv-write-note {
+  font-size: var(--mv-text-bar);
+  color: var(--mv-ink);
+  max-width: 24ch;
+}
+
 .mv-icon.mv-icon-bar {
   width: 16px;
   height: 12px;
@@ -1543,5 +1553,43 @@
 
   .mv-body {
     padding-block: 2px;
+  }
+}
+
+/* A phone: the patch gets a row of its own */
+@media (max-width: 640px) {
+  .mv-header,
+  .mv-header-end,
+  .mv-bar,
+  .mv-patch {
+    flex-wrap: wrap;
+  }
+
+  .mv-header {
+    row-gap: 0;
+  }
+
+  .mv-header-end {
+    gap: 0;
+  }
+
+  .mv-patch {
+    order: -1;
+    flex: 1 0 100%;
+    row-gap: 6px;
+  }
+
+  .mv-patch .mv-display {
+    flex: 1 1 140px;
+  }
+
+  .mv-find {
+    flex: 1 1 40px;
+    width: auto;
+  }
+
+  .mv-find-input.mv-find-input:not(:focus) {
+    width: 100%;
+    padding-inline: 30px 0;
   }
 }

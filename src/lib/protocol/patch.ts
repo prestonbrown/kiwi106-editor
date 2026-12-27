@@ -69,9 +69,6 @@ export const CLOCK_DIVIDE = [
   '1/64 triplet',
 ] as const;
 
-/** Clock ticks per step for each CLOCK_DIVIDE choice; 0 for swing, whose steps are uneven. */
-export const STEP_TICKS = [48, 24, 12, 0, 0, 8, 6, 0, 0, 4, 3, 0, 0] as const;
-
 const LFO_WAVES = ['Sine', 'Triangle', 'Square', 'Saw', 'Reverse saw', 'Random'] as const;
 const ENV_SEL = ['ENV 1', 'ENV 2'] as const;
 const LFO_SEL = ['LFO 1', 'LFO 2'] as const;

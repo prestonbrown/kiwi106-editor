@@ -58,9 +58,7 @@ class BackupJob {
   }
 
   private remember(kind: StoredKind, index: number, data: Uint8Array): void {
-    if (kind === 'patch') return;
-    const list = app.storedNames[kind].with(index, STORED[kind].name(data));
-    app.storedNames = { ...app.storedNames, [kind]: list };
+    if (kind !== 'patch') app.slotStored(kind, index, STORED[kind].name(data));
   }
 
   async backUp(save: (bytes: Uint8Array, name: string) => Promise<string> = saveFile): Promise<void> {

@@ -1049,7 +1049,7 @@ describe('WRITE that does not take', () => {
 
   it.each([
     ['memory protect is on', protect, 'Memory protect is on (switch on the back).'],
-    ['the slot keeps its sound', refuse, 'Not stored: the Kiwi-106 kept a different sound.'],
+    ['the slot keeps its sound', refuse, 'Not stored: the slot still holds something else.'],
     ['nothing is read back', sysexOff, 'Not checked: the Kiwi-106 did not answer.'],
   ])('keeps EDITED, the library and the import when %s', { timeout: 20000 }, async (_, spoil, message) => {
     const t = await onPatchOne();
@@ -1143,7 +1143,7 @@ describe('a stored patch in which the synth set something its own way', () => {
     const t = await onPatchOne();
     forces(t, 0x20, t.ports.kiwi.patches[0][0x20] ^ 1);
     expect(await t.app.storeEditBuffer(7)).toBe(false);
-    expect(t.app.error).toBe('Not stored: the Kiwi-106 kept a different sound.');
+    expect(t.app.error).toBe('Not stored: the slot still holds something else.');
   });
 
   it('is written by WRITE ALL without complaint', async () => {
@@ -1184,16 +1184,20 @@ describe('imported patches', () => {
 
   it('are written only on a second press of WRITE ALL', async () => {
     const t = await onPatchOne();
+    // Longer than a double-click.
+    const pause = () => new Promise((r) => setTimeout(r, 420));
     const { WriteAll } = await import('./ui/writeAll.svelte');
     const key = new WriteAll();
     t.app.importPatches(new Map([...file(t, 70, 'B'), ...file(t, 3, 'A')]));
     expect(key.press()).toBeNull();
     expect([key.armed, key.groups]).toEqual([true, [1, 2]]);
+    await pause();
     expect(key.press()!.map((w) => w.index)).toEqual([3, 70]);
     // What is armed is the import that was named.
     key.press();
     t.app.discardImports();
     t.app.importPatches(file(t, 5, 'C'));
+    await pause();
     expect(key.press()).toBeNull();
   });
 });

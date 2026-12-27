@@ -3,11 +3,12 @@
 // count, which nothing resets and which slips whenever a sound loads, so the relay listens to the arp notes
 // the Kiwi reports on its MIDI Out and holds ticks back until those notes fall on the source's beat.
 
+import { TICKS_PER_BEAT } from '../protocol/timing';
+
 const TICK = 0xf8;
 const START = 0xfa;
 const CONTINUE = 0xfb;
 const STOP = 0xfc;
-export const TICKS_PER_BEAT = 24;
 const KICK = 36;
 /** With no Start message or kick drum to go by, begin after this many ticks. */
 const GIVE_UP_TICKS = 8 * TICKS_PER_BEAT;

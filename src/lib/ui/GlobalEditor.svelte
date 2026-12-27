@@ -1,7 +1,7 @@
 <script lang="ts">
   import { app } from '../state.svelte';
-  import { clockByteToBpm, GLOBAL_PARAM_BY_ID } from '../protocol/global';
-  import { getParam } from '../protocol/patch';
+  import { clockByteToBpm } from '../protocol/global';
+  import { set, toggle, val } from './globalValues.svelte';
   import Fader from './panel/Fader.svelte';
   import Led from './panel/Led.svelte';
   import OptionKeys from './panel/OptionKeys.svelte';
@@ -11,14 +11,6 @@
   import PanelShell from './panel/PanelShell.svelte';
   import PanelSwitch from './panel/PanelSwitch.svelte';
   import Stepper from './panel/Stepper.svelte';
-
-  const def = (id: string) => GLOBAL_PARAM_BY_ID.get(id)!;
-  function val(id: string): number {
-    void app.rev;
-    return getParam(app.globals, def(id));
-  }
-  const set = (id: string) => (v: number) => app.setGlobalParam(def(id), v);
-  const toggle = (id: string) => () => set(id)(1 - val(id));
 
   const RX_TX = ['OFF', 'RX', 'TX', 'RX<br>+TX'];
 </script>

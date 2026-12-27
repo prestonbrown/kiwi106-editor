@@ -3,7 +3,7 @@
   import { Confirm } from './confirm.svelte';
 
   // Shown while the only copy of the synth's pattern and sequence edits is here.
-  const discard = new Confirm(4000);
+  const discard = new Confirm();
 </script>
 
 {#if app.savedBuffers && app.namesProgress === null && !app.jobRunning}

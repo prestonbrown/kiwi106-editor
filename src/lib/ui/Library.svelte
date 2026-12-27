@@ -21,8 +21,7 @@
   let selected = $state<number | null>(null);
   /** What the last import did, shown until the next job. */
   let imported = $state('');
-  const ARMED_MS = 4000;
-  const store = new Confirm(ARMED_MS);
+  const store = new Confirm();
   const writeAll = new WriteAll();
   /** WRITE is armed for the sound on screen when it was pressed. */
   const armedStore = $derived((app.rev, store.armed(app.editBuffer)));
@@ -220,7 +219,7 @@
           <SevenSeg text={slotNumber(selected) + (app.dirty ? '.' : '')} />
           <span class="kp-legend kp-tiny">GROUP {patchLocation(selected).group}</span>
         </div>
-        <PanelButton color="orange" led={armedStore} onclick={storeHere} width={44} title="Store the current sound in the selected slot. Click twice.">
+        <PanelButton color="orange" led={armedStore} onclick={storeHere} width={44} title="Store the current sound in the selected slot. Press twice.">
           {#snippet top()}WRITE{/snippet}
           {#snippet bottom()}<span class="kp-tiny" style:color="var(--kiwi-ink-page2)">{armedStore ? 'AGAIN' : ''}</span>{/snippet}
         </PanelButton>

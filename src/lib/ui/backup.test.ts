@@ -48,7 +48,7 @@ describe('backup and restore in the editor', () => {
     expect(backupJob.report?.text).toContain('Global settings are not included');
     const text = new TextDecoder().decode(backupJob.made!.settings!.bytes);
     expect(text).toContain('MIDI · SysEx: On\n');
-    expect(text).toContain('Clock · Internal tempo: 5 BPM\n');
+    expect(text).toContain('Clock · Internal tempo: 120 BPM\n');
     expect(text).not.toContain('Memory protect');
     await t.untouched();
   });

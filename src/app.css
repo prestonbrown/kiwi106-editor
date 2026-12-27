@@ -18,6 +18,8 @@
   --kiwi-led-on: #ff2a2a;
   --kiwi-led-off: #4a1416;
   --kiwi-led-green: #39e35a;
+  /* Outline of a chosen key, and the step being played */
+  --kiwi-lit: #ffe14a;
   --kiwi-print: #ffffff;
   --kiwi-print-dim: #d4d5d7;
   --kiwi-slot: #141415;

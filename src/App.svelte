@@ -13,10 +13,11 @@
   import FrontPanel from './lib/ui/FrontPanel.svelte';
   import Diagnostics from './lib/ui/Diagnostics.svelte';
   import ModernHeader from './lib/ui/modern/ModernHeader.svelte';
+  import SequencePage from './lib/ui/sequence/SequencePage.svelte';
   import { layout } from './lib/ui/layout.svelte';
   import { openDemo } from './lib/ui/openSound';
 
-  const PAGES = ['Patch', 'Library', 'Global'] as const;
+  const PAGES = ['Patch', 'Sequence', 'Library', 'Global'] as const;
   const TOOLS = ['Diagnostics', 'MIDI log'] as const;
   const TABS = [...PAGES, ...TOOLS];
   type Tab = (typeof TABS)[number];
@@ -62,6 +63,8 @@
       <div class={{ 'app-inactive': !app.client }} inert={!app.client}>
         <FrontPanel onpage={(p) => (tab = p === 'global' ? 'Global' : 'Library')} />
       </div>
+    {:else if tab === 'Sequence'}
+      <SequencePage />
     {:else if tab === 'Library'}
       <Library />
     {:else if tab === 'Global'}

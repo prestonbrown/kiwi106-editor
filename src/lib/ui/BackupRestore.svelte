@@ -4,7 +4,7 @@
   import { Confirm } from './confirm.svelte';
 
   const LABEL: Record<StoredKind, string> = { patch: 'Patches', pattern: 'Patterns', sequence: 'Sequences' };
-  const replace = new Confirm(4000);
+  const replace = new Confirm();
   let chosen = $state<Record<StoredKind, boolean>>({ patch: true, pattern: true, sequence: true });
 
   const backup = $derived(backupJob.opened?.backup);

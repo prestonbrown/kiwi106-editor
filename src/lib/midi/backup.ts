@@ -41,7 +41,7 @@ const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every(
  * A slot as two replies in a row give it; null if they never agree or never come. About one reply in
  * thousands is whole but holds a few wrong values, and SysEx carries no checksum to show it.
  */
-async function readSurely(client: KiwiClient, kind: StoredKind, index: number): Promise<Uint8Array | null> {
+export async function readSurely(client: KiwiClient, kind: StoredKind, index: number): Promise<Uint8Array | null> {
   let last = await readSlot(client, kind, index);
   for (let attempt = 0; last && attempt < TRIES; attempt++) {
     const again = await readSlot(client, kind, index);
@@ -150,6 +150,12 @@ export async function verifiedWrite(
   const adjusted = kind === 'patch' ? adjustedSettings(data, stored) : null;
   if (!adjusted || (await isProtected())) return { stored, ok: false, adjusted: [] };
   return { stored, ok: true, adjusted };
+}
+
+/** What to tell the user about a slot that does not hold what was sent. */
+export async function whyNotStored(client: KiwiClient, written: Written): Promise<string> {
+  if (!written.stored) return 'Not checked: the Kiwi-106 did not answer.';
+  return (await memoryProtected(client)) ? PROTECT_ON : 'Not stored: the slot still holds something else.';
 }
 
 export interface RestoreHooks extends JobHooks {

@@ -1,17 +1,18 @@
 // App-wide state: the connection, and the editor's copies of the synth's buffers.
 
-import { memoryProtected, PROTECT_ON, verifiedWrite, writeBackup, type Written } from './midi/backup';
+import { PROTECT_ON, verifiedWrite, whyNotStored, writeBackup, type Written } from './midi/backup';
 import { demoPatches } from './midi/demoPatches';
 import { accessFailure, lacksMidi, type MidiAccess, PROBLEMS } from './connection';
 import { KiwiClient } from './midi/client';
-import { ClockRelay, TICKS_PER_BEAT } from './midi/clock';
+import { ClockRelay } from './midi/clock';
+import { evenTicks, TICKS_PER_BEAT } from './protocol/timing';
 import { follow, type MidiPorts, openMidiPorts } from './midi/ports';
 import { type EditBuffers, NOT_PUT_BACK, readStoredNames, restoreEditBuffers, sameBytes, saveEditBuffers, type SlotKind, SLOT_PARAM } from './midi/slotNames';
 import { SimTransport, VirtualKiwi } from './midi/simulator';
 import { PortGoneError, type Transport } from './midi/transport';
 import { emptyBackup } from './protocol/backup';
 import { GLOBAL_PARAM_BY_ID, GLOBAL_SIZE } from './protocol/global';
-import { getParam, newPatch, PATCH_COUNT, PATCH_PARAM_BY_ID, type ParamDef, paramMessageData, patchLocation, setParam, STEP_TICKS } from './protocol/patch';
+import { getParam, newPatch, PATCH_COUNT, PATCH_PARAM_BY_ID, type ParamDef, paramMessageData, patchLocation, setParam } from './protocol/patch';
 import { SLOT_COUNT } from './protocol/sequence';
 import type { InquiryReply } from './protocol/sysex';
 
@@ -38,8 +39,6 @@ const CLOCK_MIDI = 1;
 const CLOCK_CHECK_MS = 500;
 const SLOT_OFFSETS = Object.values(SLOT_PARAM).map((id) => PATCH_PARAM_BY_ID.get(id)!.offset);
 
-const NOT_STORED = 'Not stored: the Kiwi-106 kept a different sound.';
-const NOT_CHECKED = 'Not checked: the Kiwi-106 did not answer.';
 /** Slot numbers a failed WRITE ALL names on screen; the rest are counted. */
 const SLOTS_NAMED = 6;
 
@@ -76,6 +75,12 @@ export interface LeftSound {
   buffer: Uint8Array;
   index: number | null;
   dirty: boolean;
+}
+
+/** What the synth's pattern and sequence memory hold now. */
+export interface LoadedSlots {
+  sequence?: Uint8Array;
+  pattern?: Uint8Array;
 }
 
 class AppState {
@@ -122,6 +127,8 @@ class AppState {
   private auditions = 0;
   private soundListeners = new Set<(left: LeftSound) => void>();
   private storedListeners = new Set<(sound: Uint8Array) => void>();
+  private slotListeners = new Set<(loaded: LoadedSlots | null) => void>();
+  private noteListeners = new Set<(note: number, on: boolean, at: number, channel: number) => void>();
   /** The keys held down, with the channel each was played on. */
   private heldNotes = new Map<number, number>();
 
@@ -159,6 +166,10 @@ class AppState {
   private opening: Promise<MidiPorts> | null = null;
   private pendingParams = new Map<number, [number, number, number]>();
   private pendingBuffer = false;
+  /** Settings the synth has for the step being played, in place of the sound's own. */
+  private stepValues: ReadonlyMap<string, number> = new Map();
+  /** Step values that may still be on the real synth after the connection went, with the sound's own. */
+  private stranded = new Map<string, { step: number; own: number }>();
   /** The connection a round of sending is under way on. */
   private flushing: KiwiClient | null = null;
 
@@ -184,6 +195,36 @@ class AppState {
   /** Calls `listener` with the sound just stored from the edit buffer. */
   onStored(listener: (sound: Uint8Array) => void): void {
     this.storedListeners.add(listener);
+  }
+
+  /** Calls back when something else has replaced the pattern or sequence in the synth's memory; null if it is not known with what. */
+  onSlotsLoaded(listener: (loaded: LoadedSlots | null) => void): void {
+    this.slotListeners.add(listener);
+  }
+
+  /** Calls back for each note the synth sends, from its keys or its sequencer. */
+  onSynthNote(listener: (note: number, on: boolean, at: number, channel: number) => void): void {
+    this.noteListeners.add(listener);
+  }
+
+  private slotsLoaded(loaded: LoadedSlots | null = null): void {
+    for (const l of this.slotListeners) l(loaded);
+  }
+
+  /**
+   * Runs a transfer of the synth's pattern or sequence memory, after any name read has put it back.
+   * Undefined if a long job is under way or the connection changed.
+   */
+  async slotTransfer<T>(work: (client: KiwiClient) => Promise<T>): Promise<T | undefined> {
+    const client = this.client;
+    if (!client || this.jobRunning) return undefined;
+    const result = await this.afterNames(client, () => work(client));
+    return this.client === client ? result : undefined;
+  }
+
+  /** `slot` counts from 0. */
+  slotStored(kind: SlotKind, slot: number, name: string): void {
+    this.storedNames = { ...this.storedNames, [kind]: this.storedNames[kind].with(slot, name) };
   }
 
   // ---- Ports ------------------------------------------------------------------------------
@@ -329,6 +370,8 @@ class AppState {
     client.onTraffic((dir, bytes, at) => {
       this.heard(dir);
       this.pushLog({ at, dir, text: hex(bytes) });
+      const kind = bytes[0] & 0xf0;
+      if (dir === 'in' && (kind === 0x90 || kind === 0x80)) for (const l of this.noteListeners) l(bytes[1], kind === 0x90 && bytes[2] > 0, at, bytes[0] & 0x0f);
     });
   }
 
@@ -347,7 +390,7 @@ class AppState {
     try {
       await this.loadGlobals();
       if (this.unsentSound && !this.demo) {
-        await client.sendEditBuffer(this.editBuffer);
+        await client.sendEditBuffer(this.sounding());
         this.unsentSound = false;
       } else await this.loadEditBuffer(false);
     } catch (e) {
@@ -422,7 +465,7 @@ class AppState {
     };
     const stopNotes = client.transport.onMessage((bytes, at) => {
       if ((bytes[0] & 0xf0) !== 0x90 || !bytes[2] || !getParam(this.editBuffer, ARP_ENABLE)) return;
-      const step = STEP_TICKS[getParam(this.editBuffer, ARP_DIVIDE)];
+      const step = evenTicks(getParam(this.editBuffer, ARP_DIVIDE));
       if (step) relay.arpNote(at, step);
     });
     const timer = setInterval(show, CLOCK_CHECK_MS / 2);
@@ -450,6 +493,7 @@ class AppState {
     this.dropPending();
     if ((this.jobs > 0 || this.storing > 0) && this.dirty && !this.demo) this.unsentSound = true;
     // What was read belongs to the synth that is going.
+    this.leaveStepValues();
     this.library = Array(PATCH_COUNT).fill(null);
     this.globalsLoaded = false;
     this.loading = 0;
@@ -463,6 +507,19 @@ class AppState {
     this.device = null;
     this.demo = false;
     this.status = 'idle';
+  }
+
+  private leaveStepValues(): void {
+    for (const [id, step] of this.stepValues) {
+      const def = PATCH_PARAM_BY_ID.get(id)!;
+      if (!this.demo) this.stranded.set(id, { step, own: getParam(this.editBuffer, def) });
+      try {
+        this.client?.setPatchParamNow(paramMessageData(this.editBuffer, def));
+      } catch {
+        // The port has gone: the value is taken back on the next connection.
+      }
+    }
+    this.stepValues = new Map();
   }
 
   fail(e: unknown): void {
@@ -485,6 +542,18 @@ class AppState {
     this.touch();
   }
 
+  /** A step value left on the synth when the connection went is not part of its sound. */
+  private takeBackStranded(sound: Uint8Array): void {
+    for (const [id, { step, own }] of this.stranded) {
+      const def = PATCH_PARAM_BY_ID.get(id)!;
+      if (getParam(sound, def) !== step) continue;
+      setParam(sound, def, own);
+      const msg = paramMessageData(sound, def);
+      this.client?.setPatchParam(msg).catch(() => {});
+    }
+    this.stranded.clear();
+  }
+
   /**
    * Takes the synth's sound. One that differs from the screen's keeps the patch number only with
    * `samePatch`; without it the synth may hold any sound, and the number goes blank.
@@ -492,7 +561,12 @@ class AppState {
   async loadEditBuffer(samePatch = true): Promise<void> {
     const client = this.client;
     if (!client || this.jobRunning) return;
-    await this.read(client, () => client.getEditBuffer(), (p) => {
+    const request = async () => {
+      if (this.stepValues.size) await this.dropStepValues(client);
+      return client.getEditBuffer();
+    };
+    await this.read(client, request, (p) => {
+      if (!this.demo) this.takeBackStranded(p);
       // The sound already being edited keeps its EDITED light and its history.
       if (!sameBytes(p, this.editBuffer)) this.replaceSound(p, samePatch ? this.currentIndex : null, false);
     });
@@ -505,6 +579,8 @@ class AppState {
     await this.read(client, () => client.getPatch(index), (p) => {
       this.library = this.library.map((x, i) => (i === index ? p.slice() : x));
       this.replaceSound(p, index, false);
+      // A patch that names no slot leaves the pattern and sequence in memory alone.
+      if (SLOT_OFFSETS.some((o) => p[o])) this.slotsLoaded();
     });
   }
 
@@ -518,7 +594,7 @@ class AppState {
       this.dropPending();
       const same = index === this.currentIndex && sameBytes(chosen, this.editBuffer);
       if (!same) this.replaceSound(chosen, index, index === null);
-      return client?.sendEditBuffer(this.editBuffer);
+      return client?.sendEditBuffer(this.sounding());
     });
   }
 
@@ -535,7 +611,7 @@ class AppState {
   /** Has the synth play the sound on screen again after a job that loaded others into it. */
   async resendSound(): Promise<void> {
     this.dropPending();
-    await this.client?.sendEditBuffer(this.editBuffer);
+    await this.client?.sendEditBuffer(this.sounding());
   }
 
   /**
@@ -605,6 +681,7 @@ class AppState {
         return client.getSequenceEditBuffer();
       });
       if (!held || this.client !== client) return false;
+      this.slotsLoaded({ sequence: held });
       if (!sameBytes(held, sequence)) throw new Error('The sequence did not arrive whole. Import it again.');
       return true;
     } catch (e) {
@@ -639,8 +716,7 @@ class AppState {
       if (!written.ok) {
         // The read back left the slot's sound playing.
         await this.resendSound();
-        const why = !written.stored ? NOT_CHECKED : (await memoryProtected(client)) ? PROTECT_ON : NOT_STORED;
-        this.failFrom(client, new Error(why));
+        this.failFrom(client, new Error(await whyNotStored(client, written)));
         return false;
       }
     } catch (e) {
@@ -662,6 +738,7 @@ class AppState {
       if (!this.dirty) this.replaceSound(stored.slice(), index, false);
       this.failFrom(client, new Error(`Stored. The Kiwi-106 changed: ${written.adjusted.join(', ')}.`));
     }
+    this.resendStepValues();
     for (const l of this.storedListeners) l(sent);
     this.touch();
     return true;
@@ -702,6 +779,7 @@ class AppState {
       if (!sound || this.client !== client || auditions !== this.auditions) return;
       this.dropPending();
       arrived(sound);
+      this.resendStepValues();
     } catch (e) {
       // A failure on a connection since closed or replaced is no news.
       if (this.client === client) throw e;
@@ -723,9 +801,42 @@ class AppState {
     // With no synth there is nothing to send: connecting reads its sound afresh.
     if (!this.client) return;
     if (NEEDS_WHOLE_PATCH.has(def.id)) return this.queueSound();
-    const msg = paramMessageData(this.editBuffer, def);
+    this.queueParam(def);
+  }
+
+  private queueParam(def: ParamDef): void {
+    const msg = paramMessageData(this.sounding(), def);
     this.pendingParams.set(msg[0], msg);
     void this.flush();
+  }
+
+  /** The sound with the step values in it, which is what the synth is to have. */
+  private sounding(): Uint8Array {
+    if (!this.stepValues.size) return this.editBuffer;
+    const sound = this.editBuffer.slice();
+    for (const [id, value] of this.stepValues) setParam(sound, PATCH_PARAM_BY_ID.get(id)!, value);
+    return sound;
+  }
+
+  /** Gives the synth other values for some settings until the next call. The sound on screen keeps its own. */
+  setStepValues(values: ReadonlyMap<string, number>): void {
+    const before = this.stepValues;
+    const changed = [...new Set([...before.keys(), ...values.keys()])].filter((id) => before.get(id) !== values.get(id));
+    if (!changed.length) return;
+    this.stepValues = values;
+    if (this.client) for (const id of changed) this.queueParam(PATCH_PARAM_BY_ID.get(id)!);
+  }
+
+  /** The synth has loaded a sound of its own over the step values. */
+  private resendStepValues(): void {
+    for (const id of this.stepValues.keys()) this.queueParam(PATCH_PARAM_BY_ID.get(id)!);
+  }
+
+  /** Sends the sound's own values in place of the step values, before the synth's buffer is read. */
+  private async dropStepValues(client: KiwiClient): Promise<void> {
+    const ids = [...this.stepValues.keys()];
+    this.stepValues = new Map();
+    await Promise.all(ids.map((id) => client.setPatchParam(paramMessageData(this.editBuffer, PATCH_PARAM_BY_ID.get(id)!))));
   }
 
   /** The synth glides whenever the rate is above zero, whatever its on/off setting says. */
@@ -800,12 +911,13 @@ class AppState {
         restored: () => (this.savedBuffers = null),
         name: (kind, slot, name) => {
           if (this.client !== client) return;
-          const list = this.storedNames[kind].with(slot - 1, name);
-          this.storedNames = { ...this.storedNames, [kind]: list };
+          this.slotStored(kind, slot - 1, name);
           if (kind === 'sequence') this.namesProgress = slot;
         },
       }),
     );
+    // Not put back: the synth holds a stored slot.
+    if (this.savedBuffers && this.client === client) this.slotsLoaded();
   }
 
   cancelSlotNames(): void {
@@ -879,11 +991,16 @@ class AppState {
     const release = this.hold();
     const attempt = this.attempt;
     this.jobs++;
+    const { client } = this;
     try {
-      await this.afterNames(this.client, work);
+      await this.afterNames(client, async () => {
+        if (client && this.stepValues.size) await this.dropStepValues(client);
+        await work();
+      });
     } finally {
       if (attempt === this.attempt) this.jobs--;
       release();
+      this.slotsLoaded();
     }
   }
 
@@ -920,6 +1037,7 @@ class AppState {
     await this.runNamesJob(async () => {
       await restoreEditBuffers(client, saved);
       this.savedBuffers = null;
+      this.slotsLoaded(saved);
     });
   }
 
@@ -980,12 +1098,13 @@ class AppState {
         }
         if (this.pendingBuffer) {
           this.dropPending();
-          await client.sendEditBuffer(this.editBuffer);
+          await client.sendEditBuffer(this.sounding());
           continue;
         }
         const [key, msg] = this.pendingParams.entries().next().value!;
         this.pendingParams.delete(key);
         await client.setPatchParam(msg);
+        if (SLOT_OFFSETS.includes(key)) this.slotsLoaded();
       }
     } catch (e) {
       this.failFrom(client, e);

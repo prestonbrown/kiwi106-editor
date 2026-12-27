@@ -168,7 +168,7 @@ describe('sequences', () => {
   it('write an empty sequence as one silent step', () => {
     const bytes = encodeSequence({ name: '', steps: [], raw: new Uint8Array(0) });
     expect(bytes[0x14]).toBe(0);
-    expect(decodeSequence(bytes).steps).toEqual([{ notes: [0, 0, 0, 0, 0, 0], ties: Array(6).fill(false), levels: [0, 0, 0, 0, 0, 0] }]);
+    expect(decodeSequence(bytes).steps).toEqual([{ notes: [0, 0, 0, 0, 0, 0], ties: Array(6).fill(true), levels: [0, 0, 0, 0, 0, 0] }]);
   });
 
   it('decode only whole steps from a short edit-buffer payload', () => {

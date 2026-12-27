@@ -55,11 +55,13 @@ const SEQ_LENGTH_OFFSET = 0x14;
 const STEPS_OFFSET = 0x2f;
 /** Bytes before the first step: name, length and settings. */
 export const SEQUENCE_HEADER = STEPS_OFFSET;
+/** A note value the synth takes for a rest. */
+const REST_NOTE = 127;
 export const NOTE_MIN = 32;
 export const NOTE_MAX = 96;
 
 export interface SeqStep {
-  /** MIDI note per voice, 0 when the voice is unused. */
+  /** MIDI note per voice. 0 with its tie set is a rest; 0 without lets the voice's last note sound on. */
   notes: number[];
   ties: boolean[];
   levels: number[];
@@ -72,9 +74,15 @@ export interface Sequence {
   raw: Uint8Array;
 }
 
+/** A rest on every voice. */
 export function emptyStep(): SeqStep {
-  return { notes: Array(VOICES).fill(0), ties: Array(VOICES).fill(false), levels: Array(VOICES).fill(0) };
+  return { notes: Array(VOICES).fill(0), ties: Array(VOICES).fill(true), levels: Array(VOICES).fill(0) };
 }
+
+/** The voice is silent from this step on. */
+export const isRest = (s: SeqStep, voice: number): boolean => (s.notes[voice] === 0 && s.ties[voice]) || s.notes[voice] === REST_NOTE;
+/** The voice goes on with what it was doing. */
+export const isHold = (s: SeqStep, voice: number): boolean => s.notes[voice] === 0 && !s.ties[voice];
 
 export function decodeStep(data: ArrayLike<number>, offset: number): SeqStep {
   const notes: number[] = [];
@@ -100,6 +108,9 @@ export function encodeStep(step: SeqStep, target: Uint8Array, offset: number): v
   target[offset + 6] = tieByte;
 }
 
+/** Steps played. The length byte counts from zero. */
+export const sequenceLength = (data: Uint8Array): number => Math.min((data[SEQ_LENGTH_OFFSET] & 0x7f) + 1, MAX_STEPS);
+
 export function getSequenceName(data: Uint8Array): string {
   return decodeAscii(data, 0, NAME_LENGTH);
 }
@@ -107,8 +118,7 @@ export function getSequenceName(data: Uint8Array): string {
 /** Decodes as many whole steps as the payload holds, which covers dumps shorter than SEQUENCE_SIZE. */
 export function decodeSequence(data: Uint8Array): Sequence {
   const stepsInPayload = Math.max(0, Math.floor((data.length - STEPS_OFFSET) / STEP_SIZE));
-  // The length byte counts from zero.
-  const length = Math.min((data[SEQ_LENGTH_OFFSET] & 0x7f) + 1, MAX_STEPS, stepsInPayload);
+  const length = Math.min(sequenceLength(data), stepsInPayload);
   const steps: SeqStep[] = [];
   for (let i = 0; i < length; i++) steps.push(decodeStep(data, STEPS_OFFSET + i * STEP_SIZE));
   return { name: getSequenceName(data), steps, raw: data.slice() };

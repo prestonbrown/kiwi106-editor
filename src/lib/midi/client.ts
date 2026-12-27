@@ -209,6 +209,11 @@ export class KiwiClient {
     return this.write(Cmd.PatchParam, bytes);
   }
 
+  /** Past the queue, for a last word before the connection closes. */
+  setPatchParamNow(bytes: [number, number, number]): void {
+    this.send(buildMessage(this.deviceId, Cmd.PatchParam, bytes));
+  }
+
   /** Globals go one setting at a time: the synth scrambles its tempo and levels when sent the whole block. */
   setGlobalParam(bytes: [number, number, number]): Promise<void> {
     return this.write(Cmd.GlobalParam, bytes);
@@ -238,6 +243,11 @@ export class KiwiClient {
   /** Loads a sequence without storing it. The synth needs the write gap before it takes anything else. */
   sendSequenceEditBuffer(seq: Uint8Array): Promise<void> {
     return this.write(Cmd.SequenceEditBuffer, [0, ...seq], this.writeGapMs);
+  }
+
+  /** Changes one step of the loaded sequence, also while it plays: the synth sounds it the next time round. */
+  setSequenceStep(step: number, bytes: Uint8Array): Promise<void> {
+    return this.write(Cmd.SequenceStep, [step, ...bytes]);
   }
 
   storeSequence(slot: number, seq: Uint8Array): Promise<void> {

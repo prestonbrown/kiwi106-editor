@@ -2,14 +2,32 @@
 // the tests. Where the manual is ambiguous it follows the editor's reading, so it confirms
 // internal consistency only; the hardware is the authority.
 
-import { GLOBAL_PARAMS, GLOBAL_SIZE } from '../protocol/global';
-import { getParam, newPatch, PATCH_COUNT, PATCH_PARAM_BY_ID, PATCH_PARAMS, PATCH_SIZE, PATCHES_PER_BANK } from '../protocol/patch';
-import { emptyStep, encodePattern, encodeSequence, PATTERN_SIZE, SEQUENCE_SIZE, type SeqStep, SLOT_COUNT } from '../protocol/sequence';
+import { GLOBAL_PARAM_BY_ID, GLOBAL_PARAMS, GLOBAL_SIZE } from '../protocol/global';
+import { getParam, newPatch, PATCH_COUNT, PATCH_PARAM_BY_ID, PATCH_PARAMS, PATCH_SIZE, PATCHES_PER_BANK, setParam } from '../protocol/patch';
+import { decodeStep, isHold, isRest, emptyStep, encodePattern, encodeSequence, MAX_STEPS, PATTERN_SIZE, SEQUENCE_HEADER, SEQUENCE_SIZE, type SeqStep, SLOT_COUNT, STEP_SIZE, VOICES, sequenceLength } from '../protocol/sequence';
+import { stepMs, tempoBpm } from '../protocol/timing';
 import { buildMessage, Cmd, parseMessage, splitSysex } from '../protocol/sysex';
 import type { MessageListener, Transport } from './transport';
 
 const DEMO_PATTERNS = ['Four Square', 'Skipping Stone', 'Long Short Short'];
 const DEMO_SEQUENCES = ['Night Ferry', 'Rubber Stairs', 'Glass Tram'];
+
+/** A sequencer further behind than this many seconds (a sleeping tab) skips the lost time. */
+const MAX_LATE = 1;
+const SEQUENCER_INTERVAL_MS = 5;
+
+/** A message the synth sends on its own, with the time it is due in seconds. */
+export type TimedMessage = Uint8Array & { at: number };
+
+interface Playing {
+  /** When the next step starts, in seconds. */
+  nextAt: number;
+  nextStep: number;
+  /** Steps played since the start, which sets the swing. */
+  count: number;
+  /** Per voice slot: the note sent on MIDI Out, and the pitch it has since been tied to. */
+  sounding: ({ sent: number; pitch: number } | null)[];
+}
 
 function demoPattern(name: string, every: number): Uint8Array {
   return encodePattern({ name, sections: Array.from({ length: 16 }, (_, i) => i % every === 0), length: 16 });
@@ -19,6 +37,7 @@ function demoSequence(name: string, root: number): Uint8Array {
   const steps: SeqStep[] = [0, 3, 7, 10].map((up) => {
     const step = emptyStep();
     step.notes[0] = root + up;
+    step.ties[0] = false;
     step.levels[0] = 100;
     return step;
   });
@@ -47,6 +66,7 @@ export class VirtualKiwi {
   private voices: { note: number; on: boolean }[] = Array.from({ length: 6 }, () => ({ note: 0, on: false }));
   /** The synth never starts this count over, so a test must not assume where it stands. */
   nextVoice = 3;
+  private playing: Playing | null = null;
 
   /** The rear switch: stored slots take no writes, without a word, and the globals report it. */
   get memoryProtected(): boolean {
@@ -59,6 +79,11 @@ export class VirtualKiwi {
   constructor() {
     this.globals[0x05] = 1; // SysEx on
     this.memoryProtected = false;
+    setParam(this.globals, GLOBAL_PARAM_BY_ID.get('clockRate')!, 115); // 120 BPM
+  }
+
+  private global(id: string): number {
+    return getParam(this.globals, GLOBAL_PARAM_BY_ID.get(id)!);
   }
 
   private param(id: string): number {
@@ -76,6 +101,72 @@ export class VirtualKiwi {
     else if (mode >= 2) this.voices = this.voices.map(() => ({ note, on }));
     else this.voices[this.nextVoice] = { note, on };
     this.nextVoice = (this.nextVoice + 1) % this.voices.length;
+  }
+
+  /** Whether the settings call for the sequence to run. Only the internal clock is imitated. */
+  get sequencing(): boolean {
+    return this.param('seqEnable') === 1 && this.global('clockSource') === 0;
+  }
+
+  /** Whether a sequence is running or still has to be stopped by `tick`. */
+  get sequencerBusy(): boolean {
+    return this.sequencing || this.playing !== null;
+  }
+
+  /** Runs the sequencer up to `now`, in seconds, and returns the MIDI it sends by then. */
+  tick(now: number): TimedMessage[] {
+    if (!this.sequencing) return this.stopSequence(now);
+    const p = (this.playing ??= { nextAt: now, nextStep: 0, count: 0, sounding: Array(VOICES).fill(null) });
+    if (now - p.nextAt > MAX_LATE) p.nextAt = now;
+    const out: TimedMessage[] = [];
+    while (p.nextAt <= now) this.playStep(p, out);
+    return out;
+  }
+
+  /** Releases whatever the sequencer holds. The next start is from step 1. */
+  stopSequence(now: number): TimedMessage[] {
+    const out: TimedMessage[] = [];
+    this.playing?.sounding.forEach((held) => held && this.release(held, now, out));
+    this.playing = null;
+    return out;
+  }
+
+  private playStep(p: Playing, out: TimedMessage[]): void {
+    const length = sequenceLength(this.sequenceEdit);
+    const index = p.nextStep % length;
+    const step = decodeStep(this.sequenceEdit, SEQUENCE_HEADER + index * STEP_SIZE);
+    step.notes.forEach((note, v) => {
+      if (isHold(step, v)) return;
+      const held = p.sounding[v];
+      const rest = isRest(step, v);
+      if (step.ties[v] && !rest) {
+        if (!held || held.pitch === note) return;
+        for (const voice of this.voices) if (voice.on && voice.note === held.pitch) voice.note = note;
+        held.pitch = note;
+        return;
+      }
+      if (held) this.release(held, p.nextAt, out);
+      p.sounding[v] = null;
+    });
+    step.notes.forEach((note, v) => {
+      if (!note || step.ties[v] || isRest(step, v)) return;
+      p.sounding[v] = { sent: note, pitch: note };
+      this.playNote(note, true);
+      // A velocity of 0 would read as a note-off.
+      out.push(this.sequencerMessage(0x90, note, Math.max(1, step.levels[v]), p.nextAt));
+    });
+    p.nextAt += stepMs(this.param('seqClockDivide'), tempoBpm(this.editBuffer, this.globals), p.count) / 1000;
+    p.nextStep = index + 1;
+    p.count++;
+  }
+
+  private release(held: { sent: number; pitch: number }, at: number, out: TimedMessage[]): void {
+    this.playNote(held.pitch, false);
+    out.push(this.sequencerMessage(0x80, held.sent, 0, at));
+  }
+
+  private sequencerMessage(status: number, note: number, velocity: number, at: number): TimedMessage {
+    return Object.assign(Uint8Array.of(status | this.global('seqChannelOut'), note, velocity), { at });
   }
 
   /** The output over the `n` samples ending at `now` seconds. Only the waveform and filter self-oscillation. */
@@ -174,6 +265,14 @@ export class VirtualKiwi {
       case Cmd.SequenceEditBuffer:
         this.sequenceEdit = d.slice(1, 1 + SEQUENCE_SIZE);
         return [];
+      case Cmd.RequestSequenceStep: {
+        if (!(d[0] < MAX_STEPS)) return [];
+        const at = SEQUENCE_HEADER + d[0] * STEP_SIZE;
+        return reply(Cmd.SequenceStep, [d[0], ...this.sequenceEdit.subarray(at, at + STEP_SIZE)]);
+      }
+      case Cmd.SequenceStep:
+        if (d[0] < MAX_STEPS && d.length > STEP_SIZE) this.sequenceEdit.set(d.subarray(1, 1 + STEP_SIZE), SEQUENCE_HEADER + d[0] * STEP_SIZE);
+        return [];
     }
     return [];
   }
@@ -201,11 +300,14 @@ function twelveBitOffsets(size: number): Set<number> {
 export class SimTransport implements Transport {
   readonly name = 'Virtual Kiwi-106';
   private listeners = new Set<MessageListener>();
+  private sequencer: ReturnType<typeof setInterval> | null = null;
 
   constructor(
     readonly kiwi = new VirtualKiwi(),
     private readonly latencyMs = 2,
-  ) {}
+  ) {
+    this.runSequencer();
+  }
 
   send(bytes: Uint8Array): void {
     const kind = bytes[0] & 0xf0;
@@ -214,6 +316,25 @@ export class SimTransport implements Transport {
       const replies = this.kiwi.handle(msg);
       for (const r of replies) setTimeout(() => this.listeners.forEach((l) => l(r, performance.now())), this.latencyMs);
     }
+    this.runSequencer();
+  }
+
+  /** The interval runs only while there is a sequence to play or stop. */
+  private runSequencer(): void {
+    if (this.sequencer !== null || !this.kiwi.sequencerBusy) return;
+    this.sequencer = setInterval(() => {
+      this.emit(this.kiwi.tick(performance.now() / 1000));
+      if (!this.kiwi.sequencerBusy) this.stopInterval();
+    }, SEQUENCER_INTERVAL_MS);
+  }
+
+  private stopInterval(): void {
+    if (this.sequencer !== null) clearInterval(this.sequencer);
+    this.sequencer = null;
+  }
+
+  private emit(messages: TimedMessage[]): void {
+    for (const m of messages) this.listeners.forEach((l) => l(Uint8Array.from(m), m.at * 1000));
   }
 
   async drain(): Promise<void> {}
@@ -224,6 +345,8 @@ export class SimTransport implements Transport {
   }
 
   close(): void {
+    this.stopInterval();
+    this.emit(this.kiwi.stopSequence(performance.now() / 1000));
     this.listeners.clear();
   }
 }

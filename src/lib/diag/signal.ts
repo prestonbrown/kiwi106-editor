@@ -1,5 +1,7 @@
 // Measurements on a block of audio samples (-1 to 1).
 
+import { noteName } from '../noteNames';
+
 export const SILENCE_DB = -120;
 
 export function levelDb(x: Float32Array): number {
@@ -55,13 +57,11 @@ export function cents(hz: number, reference: number): number {
   return 1200 * Math.log2(hz / reference);
 }
 
-const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-
 /** Nearest note and how far off it is. A4 is 440 Hz. */
 export function nearestNote(hz: number): { name: string; cents: number } {
   const n = 69 + 12 * Math.log2(hz / 440);
   const note = Math.round(n);
-  return { name: `${NAMES[((note % 12) + 12) % 12]}${Math.floor(note / 12) - 1}`, cents: 100 * (n - note) };
+  return { name: noteName(note), cents: 100 * (n - note) };
 }
 
 /** Index of the first upward crossing through zero within `limit` samples, so a scope trace stands still. */

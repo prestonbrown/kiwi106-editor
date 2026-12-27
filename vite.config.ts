@@ -9,6 +9,8 @@ export default defineConfig({
   base: './',
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   test: {
+    // The first test of a file loads the whole app, which takes a while on a busy computer.
+    testTimeout: 20000,
     // Worktrees under the repo carry their own copies of the tests.
     exclude: [...configDefaults.exclude, '.worktrees/**'],
   },

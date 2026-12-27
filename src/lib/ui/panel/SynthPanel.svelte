@@ -206,11 +206,13 @@
   let latch = $state<Latch | null>(null);
   const arm = (l: Latch) => () => (latch = latch === l ? null : l);
 
+  const writeKey = new WriteKey();
   const loc = $derived(app.currentIndex === null ? null : patchLocation(app.currentIndex));
   /** Chosen with the keys and not loaded yet; a patch key loads it. Counted from 0. */
   let picked = $state<{ group: number; bank: number } | null>(null);
   const place = $derived(picked ?? { group: (loc?.group ?? 1) - 1, bank: (loc?.bank ?? 1) - 1 });
-  const digits = $derived(picked ? `${picked.bank + 1}-` : loc ? `${loc.bank}${loc.patch}${app.dirty ? '.' : ''}` : '--');
+  const aimed = $derived(writeKey.target === null || writeKey.target === app.currentIndex ? null : patchLocation(writeKey.target));
+  const digits = $derived(picked ? `${picked.bank + 1}-` : aimed ? `${aimed.bank}${aimed.patch}` : loc ? `${loc.bank}${loc.patch}${app.dirty ? '.' : ''}` : '--');
 
   function waveTag(lfo: 1 | 2, i: number) {
     if (i < 6) set(`lfo${lfo}Wave`)(i);
@@ -267,7 +269,10 @@
       waveTag(2, i);
     } else {
       const index = place.group * PATCHES_PER_GROUP + place.bank * 8 + i;
-      app
+      if (writeKey.armed) {
+        writeKey.aim(index);
+        picked = null;
+      } else app
         .loadPatch(index)
         .then(() => (picked = null))
         .catch((e) => app.fail(e));
@@ -275,7 +280,12 @@
     latch = null;
   }
 
-  const writeKey = new WriteKey();
+  const writeTitle = $derived.by(() => {
+    if (!writeKey.armed) return 'Write: press twice to store. In between, a patch key chooses another place';
+    if (writeKey.target === null) return 'Choose a place with the patch keys';
+    const { group, bank, patch } = patchLocation(writeKey.target);
+    return `Press again to store in ${group}-${bank}-${patch}${writeKey.replaces ? ` and replace ${writeKey.replaces}` : ''}`;
+  });
 
   // The three orange keys run whichever of the arpeggiator, sequencer or pattern the page selects.
   const RUNS = ['arpEnable', 'seqEnable', 'patternEnable'] as const;
@@ -605,10 +615,10 @@
         {@render key(BANK_X + i * PITCH, 'blue', `Bank ${i + 1}`, () => bankKey(i))}
         {@render key(PATCH_X + i * PITCH, 'blue', `Patch ${i + 1}`, () => patchKey(i), false, KEY_Y, app.jobRunning && latch !== 'wave')}
       {/each}
-      <div class="synth-digits" style:left="{px(937, 199)}px" style:top="{py(937, 199)}px" title={loc ? `Group ${place.group + 1}` : ''}><SevenSeg text={digits} /></div>
+      <div class="synth-digits" style:left="{px(937, 199)}px" style:top="{py(937, 199)}px" title={aimed ? `Group ${aimed.group}` : loc ? `Group ${place.group + 1}` : ''}><SevenSeg text={digits} /></div>
       {@render key(1264, 'cream', 'Manual: reload the sound from the synth', () => app.loadEditBuffer().catch((e) => app.fail(e)), false, KEY_Y, app.jobRunning)}
-      {@render key(1303, 'orange', app.currentIndex === null ? 'Write: load a patch first' : writeKey.armed ? 'Press again to store' : 'Write: press twice to store', () => writeKey.press(), writeKey.armed)}
-      {#if writeKey.armed}<span class="synth-again" style:left="{px(1303, 208)}px" style:top="{py(1303, 208)}px">AGAIN</span>{/if}
+      {@render key(1303, 'orange', writeTitle, () => writeKey.press(), writeKey.armed)}
+      {#if writeKey.armed}<span class="synth-again" style:left="{px(1303, 208)}px" style:top="{py(1303, 208)}px">{writeKey.target === null ? 'WHERE?' : 'AGAIN'}</span>{/if}
       {@render key(1345, 'orange', 'On / off', toggle(run))}
       {@render key(1373.6, 'orange', `Arpeggiator mode: ${ARP_MODES[val('arpMode')]}`, cycle('arpMode'))}
       {@render key(1402.2, 'orange', `Arpeggiator range: ${val('arpOctaves') + 1} octaves`, cycle('arpOctaves'))}

@@ -46,6 +46,26 @@ export class HeldKeys {
   }
 }
 
+/** The pointer handlers of one key, to spread on its element. */
+export function keyEvents(held: HeldKeys, note: number) {
+  return {
+    onpointerdown(e: PointerEvent) {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      // A finger is tied to the key it lands on until this lets it slide to the others.
+      const key = e.currentTarget as HTMLElement;
+      if (key.hasPointerCapture(e.pointerId)) key.releasePointerCapture(e.pointerId);
+      held.press(e.pointerId, note);
+    },
+    onpointerenter(e: PointerEvent) {
+      // A mouse button let go outside the window is only seen once the pointer is back.
+      if (e.buttons === 0) held.lift(e.pointerId);
+      else held.slide(e.pointerId, note);
+    },
+    onpointerleave: (e: PointerEvent) => held.slide(e.pointerId, null),
+  };
+}
+
 /**
  * Lets go of keys on everything that ends a press: the pointer lifting or being taken over by the system, anywhere
  * on the page, and the page losing the keyboard or going out of sight. The returned function stops listening and
