@@ -23,6 +23,16 @@ Messages are `F0 00 21 16 60 03 <device id> <command> <data> F7`.
 - **A reply can be whole and still wrong.** Once in about 3,500 stored patches read, a dump of the right length held six
   wrong values; reading the slot again gave the right ones. There is no checksum, so for anything that matters read
   twice and compare.
+- With the arpeggiator running, the synth puts its note messages inside its own SysEx replies. Take them out before reading one.
+- Leave a pause after each SysEx message. Settings sent back to back at the cable's full rate lose bytes, and the synth plays
+  what is left of them as notes, which then stay down. Pauses of 0.4 ms lost some every time, 0.8 ms in one run of two,
+  1.5 ms and more none. The editor and the plugin leave 4 ms. Measured through one USB cable (USB ID 552d:4348).
+- Do not ask the synth for anything while its arpeggiator plays. The answer can come in cut short, and that USB cable then cut
+  every later answer after `F0 00 21` until it was unplugged. Whether other interfaces do the same is not known.
+- Whole patches survive heavy traffic: 320 were sent right behind up to 48 note messages, 12 settings or both. The 318 that could
+  be read back were all intact.
+- Replies that all stop after `F0 00 21` come from a stuck USB MIDI interface or synth. Unplugging the interface's USB
+  cable cleared it each time. Seen with one interface (USB ID 552d:4348).
 
 ### Edit buffers and the patch's slot numbers
 

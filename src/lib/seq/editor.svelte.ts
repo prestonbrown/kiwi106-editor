@@ -11,7 +11,7 @@ import {
   SEQUENCE_SIZE, type SeqStep, STEP_SIZE,
 } from '../protocol/sequence';
 import { noteName } from '../noteNames';
-import { stepMs, tempoBpm } from '../protocol/timing';
+import { stepMs } from '../protocol/timing';
 import { app, type LoadedSlots } from '../state.svelte';
 import { change, changedSteps, cut, DEFAULT_LEVEL, double, type Edited, end, move, type Note, type Notes, notesFromSteps, place, resize, reverse, setLevel, stepsFromNotes, without } from './notes';
 import { Playhead } from './playhead';
@@ -119,9 +119,7 @@ export class SequenceEditor {
   }
 
   get bpm(): number {
-    void app.rev;
-    if (app.clockFrom && app.clockBpm) return app.clockBpm;
-    return tempoBpm(app.editBuffer, app.globals);
+    return app.bpm;
   }
 
   stepMs(step: number): number {

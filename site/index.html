@@ -58,8 +58,9 @@ a:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 .home-foot{padding:36px max(5vw,16px);border-top:8px solid var(--blue)}
 .home-foot p{font-size:15px}
 .home-foot p+p{margin-top:10px}
+@media(max-width:560px){.home-top{flex-wrap:wrap}.home-top nav{width:100%;margin:-8px 0 0 -12px}}
 @media(max-width:820px){.home-lead,.home-row,.home-three,.home-gets li{grid-template-columns:minmax(0,1fr)}.home-synth div{aspect-ratio:1448/900}.home-synth img{width:200%;margin:-14.2% 0 0 -3.3%}}
-@media(max-width:420px){.home-top nav a{padding:12px 7px}.home-key{width:100%;justify-content:center}}
+@media(max-width:420px){.home-key{width:100%;justify-content:center}}
 </style>
 </head>
 <body>
@@ -103,6 +104,16 @@ a:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
   </div>
 </section>
 
+<section class="home-band">
+  <div class="home-in home-row">
+    <div>
+      <h2>Use it inside your music program</h2>
+      <p>The editor is also a VST3 and AU plugin. Play the Kiwi from a track, automate its filter or envelopes, and open a song later with the sound as you left it. The sound still comes from your synth. <a href="manual/#plugin">How to set it up</a></p>
+    </div>
+    <a href="img/plugin.webp"><img class="home-shot" src="img/plugin.webp" width="1500" height="1030" loading="lazy" alt="The plugin's window, opened from a track in Ableton Live"></a>
+  </div>
+</section>
+
 <section class="home-band home-blue">
   <div class="home-in">
     <h2>Look after your sounds</h2>
@@ -127,12 +138,13 @@ a:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 <section class="home-band" id="download">
   <div class="home-in">
     <h2>Get the beta</h2>
-    <p class="home-need">You need a Juno-106 with the Kiwi-106 upgrade and a MIDI interface connected both ways. This is a first beta, so back up your synth before you change anything.</p>
+    <p class="home-need">You need a Juno-106 with the Kiwi-106 upgrade and a MIDI interface connected both ways. This is a beta, so back up your synth before you change anything.</p>
     <ul class="home-gets">
       <li><h3><a href="app/">In your browser</a></h3><p>Chrome or Edge on a computer. Nothing to install.</p></li>
       <li><h3><a href="https://github.com/prestonbrown/kiwi106-editor/releases">Linux</a></h3><p>AppImage, .deb and .rpm. This is what it has been tested on.</p></li>
       <li><h3><a href="https://github.com/prestonbrown/kiwi106-editor/releases">Windows</a></h3><p>Not tested yet. Windows will warn you that it doesn't know the publisher: click More info, then Run anyway.</p></li>
       <li><h3><a href="https://github.com/prestonbrown/kiwi106-editor/releases">Mac</a></h3><p>Apple silicon and Intel. Not tested with a synth yet.</p></li>
+      <li><h3><a href="https://github.com/prestonbrown/kiwi106-editor/releases">Plugin</a></h3><p>VST3 for Linux, Windows and Mac, and AU for Mac. Tested in Ableton Live 12 on a Mac. Not tested with a synth on Windows yet.</p></li>
     </ul>
     <p class="home-tell">If something goes wrong, please <a href="https://github.com/prestonbrown/kiwi106-editor/issues">tell me about it</a>.</p>
   </div>
@@ -142,7 +154,7 @@ a:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 <footer class="home-foot">
   <div class="home-in">
     <p>Made by Preston Brown. Free and open source under the GPL. <a href="https://github.com/prestonbrown/kiwi106-editor">Source code</a></p>
-    <p>Unofficial. Not affiliated with or endorsed by Kiwitechnics or Roland. The pictures show the demo, which lets you try the controls but makes no sound.</p>
+    <p>Unofficial. Not affiliated with or endorsed by Kiwitechnics or Roland. Apart from the plugin's window, the pictures show the demo, which lets you try the controls but makes no sound.</p>
   </div>
 </footer>
 </body>

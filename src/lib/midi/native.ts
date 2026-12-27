@@ -118,7 +118,7 @@ export class NativeTransport implements Transport {
     const sent = this.queue.then(async () => {
       try {
         await this.backend.invoke('midi_send', { handle: this.output, bytes: data });
-        this.pacer.sent(data.length);
+        this.pacer.sent(data);
       } catch (e) {
         if (e === GONE) {
           this.lose();

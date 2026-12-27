@@ -1,4 +1,9 @@
-/* The modern view. Flat surfaces only: no texture, no shine, no shadow but under a popover. */
+/* The modern view: the panel's colors with depth. Keys and fader bars glow when lit, caps and slots have shape, and
+   drawings and the display sit in glass. */
+
+:root:has(.mv-header) body {
+  background: var(--mv-page) fixed;
+}
 
 .mv {
   display: flex;
@@ -109,8 +114,40 @@
   min-width: 0;
   height: var(--mv-bar-h);
   padding-right: 10px;
-  background: var(--kiwi-seg-bg);
+  --kiwi-seg-on: var(--mv-seg-on);
+  position: relative;
+  background: var(--mv-display-face);
   border-radius: var(--radius);
+  box-shadow:
+    inset 0 1px 3px var(--mv-drop),
+    0 0 0 1px var(--mv-drop),
+    0 1px 0 1px var(--mv-lift),
+    0 0 18px -4px var(--kiwi-seg-halo);
+}
+
+/* The name plate carries the overlay's class, which sets the panel's segment color again. */
+.mv-display .nameplate {
+  --kiwi-seg-on: var(--mv-seg-on);
+}
+
+/* The display's dots, behind its letters */
+.mv-display > * {
+  position: relative;
+}
+
+.mv-display::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--mv-dots);
+  pointer-events: none;
+}
+
+.mv-number.mv-number,
+.mv-display .nameplate-text {
+  text-shadow:
+    0 0 2px var(--kiwi-lcd-halo),
+    0 0 16px var(--kiwi-seg-halo);
 }
 
 .mv-btn,
@@ -119,8 +156,13 @@
 .mv-toggle:active:not(:disabled),
 .mv-copy,
 .mv-copy:active:not(:disabled) {
-  box-shadow: none;
   transform: none;
+}
+
+.mv-btn:active:not(:disabled),
+.mv-toggle:active:not(:disabled),
+.mv-copy:active:not(:disabled) {
+  box-shadow: inset 0 1px 3px var(--mv-drop);
 }
 
 .mv-btn {
@@ -132,8 +174,10 @@
   min-width: 30px;
   height: var(--mv-bar-h);
   padding: 0 10px;
+  --mv-lit: var(--mv-cream);
   border-radius: var(--radius);
-  background: var(--mv-key-off);
+  background: var(--mv-key-face);
+  box-shadow: var(--mv-key-shadow);
   color: var(--mv-ink);
   font-size: var(--mv-text-bar);
   font-weight: 600;
@@ -142,14 +186,25 @@
 
 @media (hover: hover) {
   .mv-btn:hover:not(:disabled) {
-    background: var(--mv-key-off-hover);
+    background: var(--mv-key-face-hover);
   }
+}
+
+.mv-btn-quiet,
+.mv-btn-quiet:active:not(:disabled) {
+  box-shadow: none;
 }
 
 .mv-btn-quiet {
   background: transparent;
   color: var(--mv-ink-dim);
   font-weight: 500;
+}
+
+@media (hover: hover) {
+  .mv-btn.mv-btn-quiet:hover:not(:disabled) {
+    background: var(--mv-key-off-hover);
+  }
 }
 
 .mv-btn.mv-tab {
@@ -164,24 +219,47 @@
   color: var(--mv-ink);
 }
 
-.mv-btn.is-on,
-.mv-btn.is-on:hover:not(:disabled) {
+/* A lit key: brighter at the top, and its light falls on the panel around it. The other pages' keys are in pages.css. */
+.mv-btn.mv-btn.is-on:not(.mv-btn-quiet),
+.mv-btn.mv-btn-lit.mv-btn-lit:not(:disabled),
+.mv-key.mv-key.is-on,
+.mv-toggle.mv-toggle.is-on,
+.mv-page .panel-button-key.panel-button-key[aria-pressed='true'],
+.mv-page .seq-key.seq-key.is-on,
+.mv-page .seq-slot.seq-slot.is-current,
+.mv-page .seq-slot.seq-slot.is-orange,
+.mv-page .seq-slot-store.seq-slot-store.is-orange,
+.mv-page .seq-section.seq-section.is-on,
+.app-main.is-modern .start-card button.is-primary.is-primary,
+.mv-menu-panel .connect-bar.connect-bar button.is-primary,
+:root:has(.mv-header) .about-dialog button.is-primary,
+:root:has(.mv-header) .crash-notice button.is-primary {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--mv-lit) 72%, white), var(--mv-lit) 45%);
+  box-shadow:
+    inset 0 1px 0 var(--mv-shine),
+    0 0 12px color-mix(in srgb, var(--mv-lit) 40%, transparent);
+  color: var(--mv-key-ink);
+}
+
+/* A menu's chosen entry */
+.mv-btn.mv-menu-item.is-on,
+.mv-btn.mv-menu-item.is-on:hover:not(:disabled) {
   background: var(--mv-cream);
   color: var(--mv-key-ink);
 }
 
 /* The one bright key: what to press next */
-.mv-btn.mv-btn-lit:not(:disabled) {
-  background: var(--mv-orange);
-  color: var(--mv-key-ink);
+.mv-btn.mv-btn-lit {
+  --mv-lit: var(--mv-orange);
 }
 
 .mv-btn-write {
   min-width: 4.6em;
 }
 
-.mv-btn.mv-btn-write.is-armed:not(:disabled) {
+.mv-btn.mv-btn.mv-btn-write.is-armed:not(:disabled) {
   background: var(--kiwi-red);
+  box-shadow: 0 0 14px var(--kiwi-red);
   color: var(--mv-ink);
 }
 
@@ -299,8 +377,7 @@
 }
 
 .mv-menu-panel .connect-bar.connect-bar .is-primary {
-  background: var(--mv-cream);
-  color: var(--mv-key-ink);
+  --mv-lit: var(--mv-cream);
 }
 
 .mv-menu-panel .connect-bar-help {
@@ -450,8 +527,11 @@
 .mv-plate {
   display: flex;
   flex-direction: column;
-  background: var(--mv-plate);
-  border-radius: var(--radius);
+  background: var(--mv-plate-face);
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 1px var(--mv-drop),
+    0 14px 34px var(--mv-drop);
   /* Clipped, not hidden: focusing a control must not scroll the plate sideways. */
   overflow: clip;
 }
@@ -493,7 +573,12 @@
   flex-direction: column;
   flex: var(--mv-columns-wide, 2) 1 calc(var(--mv-columns-wide, 2) * var(--mv-column-w));
   border-top: var(--mv-strip-h) solid var(--mv-strip);
-  border-right: 1px solid var(--mv-rule);
+  border-right: 1px solid var(--mv-drop);
+  /* The strip lights the panel under it. */
+  background: linear-gradient(180deg, color-mix(in srgb, var(--mv-strip) 5%, transparent), transparent 12px);
+  box-shadow:
+    inset 1px 0 0 var(--mv-lift),
+    inset 0 1px 0 var(--mv-edge);
 }
 
 /* The red strip says how much a section matters: thick on the filter and envelopes, faint on what plays the sound. */
@@ -505,12 +590,13 @@
 .mv-row-main {
   --mv-strip-h: 4px;
   --mv-text-head: clamp(14px, 0.6vw + 7px, 18px);
-  background: var(--mv-tint);
+  background: var(--mv-main-face);
 }
 
 .mv-row-play {
   --mv-strip-h: 1px;
   --mv-strip: color-mix(in srgb, var(--kiwi-bar) 60%, transparent);
+  background: var(--mv-play-face);
 }
 
 /* A section is as wide as its faders need, and spare width is shared the same way. */
@@ -573,9 +659,12 @@
 .mv-copy {
   padding: 1px 7px;
   background: var(--mv-tint);
-  color: var(--mv-ink-dim);
+  box-shadow: inset 0 0 0 1px var(--mv-lift);
+  color: var(--mv-ink);
   font-size: var(--mv-text);
   font-weight: 500;
+  letter-spacing: normal;
+  text-shadow: none;
 }
 
 .mv-body {
@@ -610,8 +699,9 @@
   gap: 6px;
   height: var(--mv-key-h);
   padding: 0 8px;
-  border-radius: 2px;
-  background: var(--mv-key-off);
+  border-radius: var(--radius);
+  background: var(--mv-key-face);
+  box-shadow: var(--mv-key-shadow);
   color: var(--mv-ink);
   font-size: var(--mv-text);
   font-weight: 600;
@@ -624,7 +714,7 @@
 @media (hover: hover) {
   .mv-key:not(.is-on):hover,
   .mv-toggle:not(.is-on):hover {
-    background: var(--mv-key-off-hover);
+    background: var(--mv-key-face-hover);
   }
 }
 
@@ -639,9 +729,12 @@
   outline-offset: 1px;
 }
 
-.mv-key.is-on {
-  background: var(--mv-face);
-  color: var(--mv-key-ink);
+.mv-key {
+  --mv-lit: var(--mv-face);
+}
+
+.mv-toggle {
+  --mv-lit: var(--mv-cream);
 }
 
 .mv-key-cream {
@@ -688,25 +781,26 @@
   height: 9px;
   border-radius: 50%;
   background: var(--kiwi-led-off);
+  box-shadow: inset 0 1px 2px var(--mv-drop);
 }
 
 .mv-toggle.is-on .mv-led {
-  background: var(--kiwi-led-on);
+  background: radial-gradient(circle at 40% 35%, color-mix(in srgb, var(--kiwi-led-on) 45%, white), var(--kiwi-led-on) 55%);
+  box-shadow: 0 0 7px 1px var(--kiwi-led-on);
 }
 
-.mv-toggle.is-on {
-  background: var(--mv-cream);
-  color: var(--mv-key-ink);
+.mv-toggle.is-on .mv-icon {
+  stroke-width: 1.8;
 }
 
 .mv-select.mv-select {
   height: var(--mv-key-h);
   min-width: 0;
   padding: 0 4px;
-  background: var(--mv-key-off);
+  background: var(--mv-key-face);
   border: none;
-  border-radius: 2px;
-  box-shadow: none;
+  border-radius: var(--radius);
+  box-shadow: var(--mv-key-shadow);
   font-size: var(--mv-text-input);
   font-weight: 600;
 }
@@ -737,6 +831,7 @@
   padding-bottom: 3px;
   background: var(--mv-tint);
   border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px var(--mv-lift);
 }
 
 .mv-column .mv-pick {
@@ -816,6 +911,8 @@
   position: relative;
   width: 8px;
   background: var(--mv-well);
+  border-radius: 4px;
+  box-shadow: var(--mv-slot-shadow);
 }
 
 .mv-fill {
@@ -824,7 +921,9 @@
   right: 2px;
   bottom: 0;
   height: calc(var(--mv-at) * 100%);
-  background: var(--mv-tone);
+  border-radius: 2px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--mv-tone) 75%, white), var(--mv-tone) 30%, color-mix(in srgb, var(--mv-tone) 60%, black));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--mv-tone) 40%, transparent);
 }
 
 .mv-cap {
@@ -834,17 +933,18 @@
   width: clamp(26px, 60%, 40px);
   height: var(--mv-cap-h);
   transform: translateX(-50%);
-  border-radius: 2px;
+  border-radius: 3px;
   background:
-    linear-gradient(var(--mv-ink), var(--mv-ink)) center / 70% 2px no-repeat,
-    var(--mv-cap);
+    linear-gradient(var(--mv-ink), var(--mv-ink)) center / 72% 2px no-repeat,
+    var(--mv-cap-face);
+  box-shadow: var(--mv-cap-shadow);
 }
 
 .mv-fader-body:hover .mv-cap,
 .mv-fader-body.is-dragging .mv-cap {
   background:
     linear-gradient(var(--mv-tone), var(--mv-tone)) center / 100% 4px no-repeat,
-    var(--mv-cap);
+    var(--mv-cap-face);
 }
 
 .mv-value.mv-value {
@@ -878,16 +978,19 @@
 .mv-solo .mv-value {
   width: 4.6em;
   height: var(--mv-key-h);
-  background: var(--mv-key-off);
+  background: var(--mv-key-face);
+  box-shadow: var(--mv-key-shadow);
 }
 
 /* ---- Drawings ---- */
 
 .mv-graph {
   position: relative;
+  overflow: clip;
   min-width: 0;
-  background: var(--mv-well);
-  border-radius: 2px;
+  background: var(--mv-glass);
+  border-radius: 4px;
+  box-shadow: var(--mv-glass-shadow);
 }
 
 .mv-graph-plot {
@@ -905,14 +1008,97 @@
 
 .mv-graph-line {
   fill: none;
-  stroke: var(--mv-tone);
+  stroke: color-mix(in srgb, var(--mv-tone) 80%, white);
   stroke-width: 2;
   stroke-linejoin: round;
 }
 
-.mv-graph-area {
-  fill: var(--mv-tone);
+/* Wide faint strokes make the line's glow: cheaper than a filter. */
+.mv-graph-halo {
+  fill: none;
+  stroke: var(--mv-tone);
+  stroke-width: var(--mv-halo-w, 16);
+  stroke-linejoin: round;
+  opacity: 0.07;
+}
+
+.mv-graph-halo-near {
+  --mv-halo-w: 11;
+}
+
+.mv-graph-halo-line {
+  --mv-halo-w: 6;
   opacity: 0.16;
+}
+
+.mv-graph-env .mv-graph-area {
+  fill: url('#mv-fill-env1');
+}
+
+.mv-env:last-child .mv-graph-area {
+  fill: url('#mv-fill-env2');
+}
+
+.mv-graph-filter .mv-graph-area {
+  fill: url('#mv-fill-filter');
+}
+
+.mv-fill-top {
+  stop-color: var(--mv-tone);
+  stop-opacity: 0.42;
+}
+
+.mv-fill-end {
+  stop-color: var(--mv-tone);
+  stop-opacity: 0.04;
+}
+
+.mv-graph-scale {
+  fill: none;
+  stroke: var(--mv-tick);
+}
+
+.mv-graph-bloom {
+  fill: url('#mv-bloom-filter');
+}
+
+.mv-bloom-core {
+  stop-color: var(--mv-tone);
+  stop-opacity: 0.8;
+}
+
+.mv-bloom-mid {
+  stop-color: var(--mv-tone);
+  stop-opacity: 0.22;
+}
+
+.mv-bloom-edge {
+  stop-color: var(--mv-tone);
+  stop-opacity: 0;
+}
+
+/* The canvas over a drawing, for what moves */
+.mv-motion {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: color-mix(in srgb, var(--mv-tone) 55%, white);
+  pointer-events: none;
+}
+
+/* The LFO's wave, beside where the LFO goes */
+.mv-lfo-note {
+  display: flex;
+  gap: 8px;
+}
+
+.mv-trace {
+  --mv-tone: var(--mv-blue);
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  height: var(--mv-chip-h);
 }
 
 .mv-graph-grid,
@@ -1072,9 +1258,12 @@
   width: 100%;
   height: var(--mv-key-h);
   padding: 0 6px;
-  border-radius: 2px;
+  border-radius: var(--radius);
   background: var(--kiwi-readout-bg);
-  box-shadow: none;
+  box-shadow:
+    inset 0 1px 3px var(--mv-drop),
+    0 1px 0 var(--mv-lift);
+  text-shadow: 0 0 12px color-mix(in srgb, currentColor 55%, transparent);
   font-size: var(--mv-text-input);
   letter-spacing: 0;
 }
@@ -1180,7 +1369,8 @@
 }
 
 .mv-keys .keyboard .is-down {
-  background: var(--mv-orange);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--mv-orange) 60%, white), var(--mv-orange));
+  box-shadow: 0 0 18px var(--mv-orange);
 }
 
 /* ---- Room for one line of keys over the first row's faders ---- */

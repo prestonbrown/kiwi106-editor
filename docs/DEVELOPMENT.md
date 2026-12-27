@@ -28,6 +28,15 @@ development package (`libasound2-dev`).
 Debug builds, and builds with `--features test-hooks`, read `KIWI106_PORT_PREFIX`, which hides every port whose
 name does not start with it. Set it when testing with a real instrument connected.
 
+## Plugin
+
+The same editor as a VST3, and an AU on a Mac, in `plugin/`. It needs CMake, Ninja and a C++20 compiler. Releases
+carry it as separate downloads. Building, installing, testing and known problems: [plugin/README.md](../plugin/README.md).
+
+`scripts/package-plugin.py <build folder> <output folder>` packs a Release build into the download for the system it runs
+on, with a README.txt and the license texts. On a Mac it signs ad hoc; its comment names the variables for Developer ID
+signing and notarization. A new JUCE module or native library needs its license added to the script.
+
 ## Third-party notices
 
 After a dependency change, run `scripts/gen-third-party.py > THIRD-PARTY-LICENSES.md`. CI fails when it is stale.
@@ -44,8 +53,14 @@ The Pages workflow publishes `main` to GitHub Pages. The repository's Pages sour
 2. Give the Unreleased part of `CHANGELOG.md` a `## [<version>] - <date>` heading. It becomes the release notes.
    Add a `<release>` to the metainfo file in `src-tauri/linux/`, with `~` where the version has `-`.
 3. Push `main` and wait for CI to pass. Then push a `v<version>` tag.
-4. The Release workflow tests, then builds the installers into a draft prerelease. It takes 10 to 20 minutes.
-5. Check the draft: AppImage, `.deb`, `.rpm`, Windows installer and Mac `.dmg`, all with the new version. Start one of them.
+4. The Release workflow tests, then builds the installers and the plugin downloads into a draft prerelease. It takes
+   10 to 20 minutes, longer when Apple's notary service is slow.
+5. Check the draft, all with the new version:
+   - the editor: AppImage, `.deb`, `.rpm`, Windows installer and Mac `.dmg`
+   - the plugin: `kiwi106-editor-plugin_<version>_amd64.tar.gz` (Linux), `Kiwi-106.Editor.Plugin_<version>_x64.zip`
+     (Windows) and `Kiwi-106.Editor.Plugin_<version>_universal.zip` (Mac)
+
+   Start one of the editors, and open one of the plugins in a music program.
 6. Publish it: `gh release edit v<version> --draft=false`. Leave it marked as a prerelease while the project is in beta.
 
 New features raise the middle number (0.1 to 0.2). Fixes alone raise the beta number.

@@ -18,6 +18,7 @@
   import FlatValue from './FlatValue.svelte';
   import ModernBar from './ModernBar.svelte';
   import ModernKeys from './ModernKeys.svelte';
+  import LfoTrace from './motion/LfoTrace.svelte';
   import { routes } from './routes';
   import { SEMITONES } from './shown';
   import { session } from './session.svelte';
@@ -83,7 +84,7 @@
         <span class="mv-only-coarse">{@render copy('lfo', n)}</span>
         <FlatSelect id="lfo{n}Sync" name="LFO {n} sync" />
       </div>
-      <span class="mv-only-fine">{@render lfoNote(n)}</span>
+      <div class="mv-only-fine mv-lfo-note">{@render lfoNote(n)}<LfoTrace {n} /></div>
     </div>
   {/snippet}
   {@render section(`LFO-${n}`, 'mv-lfo', body, head)}

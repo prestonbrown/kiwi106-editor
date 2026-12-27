@@ -75,6 +75,7 @@
     onpointercancel={() => (dragging = false)}
     onkeydown={key}
     onwheel={wheel}
+    style:--fader-at={ratio}
   >
     {#if !bare}
       <div class="fader-scale fader-scale-left">

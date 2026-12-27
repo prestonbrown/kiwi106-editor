@@ -12,6 +12,7 @@ Web MIDI in the browser, and Tauri for the desktop app.
 |---|---|
 | Anything that sends MIDI | `docs/kiwi-106-field-notes.md`. It has what the manual leaves out or gets wrong |
 | Building and releasing | `docs/DEVELOPMENT.md` |
+| The VST3 and AU plugin | `plugin/README.md` |
 | What changed | `CHANGELOG.md`. Add a line under Unreleased for anything a user will notice |
 
 ## Protect the synth
@@ -33,6 +34,7 @@ People keep years of sounds in these machines. A careless message can lose them.
 - `src/lib/seq/`: sequences. `notes.ts` is pure logic. `editor.svelte.ts` sends the edits and follows the playing step.
 - `src/lib/ui/panel/`: controls drawn like the hardware. `ui/modern/`: the Modern view. `ui/sequence/`: the Sequence page.
 - `src-tauri/`: the desktop app and its MIDI ports.
+- `plugin/`: the VST3 and AU, in C++ with JUCE. It shows the same built editor in its window.
 
 ## Code
 
@@ -41,6 +43,18 @@ People keep years of sounds in these machines. A careless message can lose them.
 - Comments say what the code does now, and why. History belongs in commit messages.
 - CSS classes start with the name of their component. Colors and layers come from the variables in `app.css`.
 - American spelling.
+
+## Plugin
+
+- Notes go first. Nothing may hold them up, and nothing in `processBlock` may wait.
+- Report a setting to the host as moved only when a person moved it. Anything else switches the user's automation off.
+- Opening a song may change the synth's working memory only.
+- `plugin/src/Params.h` is generated. After a change to the patch settings, run `plugin/gen-params.mjs`. Never rename a
+  setting's id or change its range or choices: songs find their automation by them. `plugin/gen-params.test.mjs` fails if one does.
+- A setting added after the first release gets a higher version in its `ParameterID` (`Setting` in `Processor.cpp`) than those
+  before it. AU hosts find settings by their order without it.
+- `Engine` owns the plugin's sound. The window tells it of a sound or a move with an event of its own; dumps passing by change
+  nothing. `PluginTest` checks this and the notes: see `plugin/README.md`.
 
 ## Tests
 

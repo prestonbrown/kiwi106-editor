@@ -1,0 +1,276 @@
+/* The other pages and popovers in the Modern view, in the same materials as modern.css. They share their parts with
+   the panel views, so every rule here starts from something only the Modern view has: `.mv-page` (Sequence, Library
+   and Global), `.app-main.is-modern` or the Modern header. */
+
+/* ---- The plate ---- */
+
+.mv-page .panel-shell,
+.mv-page .seq-page {
+  border: none;
+  border-radius: 6px;
+  /* The darker face of the Patch page's main row: small print stays clear on it. */
+  background: var(--mv-main-face);
+  box-shadow:
+    0 0 0 1px var(--mv-drop),
+    0 14px 34px var(--mv-drop);
+}
+
+.mv-page .panel-shell-cheek,
+.mv-page .kp-screw {
+  display: none;
+}
+
+.mv-page .panel-shell .panel-shell-body,
+.mv-page .kp-plastic.panel-board {
+  background: none;
+  box-shadow: none;
+}
+
+.mv-page .panel-shell-strip {
+  background: var(--mv-play-face);
+  border-bottom: 1px solid var(--mv-drop);
+  box-shadow: inset 0 1px 0 var(--mv-edge);
+}
+
+/* The red strip over a section, which lights the panel under it */
+.mv-page .kp-bar {
+  border-top: 3px solid var(--kiwi-bar);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--kiwi-bar) 5%, transparent), transparent 12px);
+  box-shadow: inset 0 1px 0 var(--mv-edge);
+  color: var(--mv-ink);
+}
+
+.mv-page .kp-bar-pill {
+  background: none;
+}
+
+/* ---- Keys ---- */
+
+.mv-page .panel-button-key.panel-button-key,
+.mv-page .kp-strip-key,
+.mv-page .stepper-key.stepper-key,
+.mv-page .seq-key,
+.mv-page .seq-slot,
+.mv-page .seq-slot-store,
+.mv-page .seq-section,
+.app-main.is-modern .start-card button,
+.mv-menu-panel .connect-bar.connect-bar button,
+.mv-alerts .kept-notice .kept-notice-key,
+:root:has(.mv-header) .about-dialog button,
+:root:has(.mv-header) .crash-notice button {
+  --mv-lit: var(--mv-cream);
+  background: var(--mv-key-face);
+  box-shadow: var(--mv-key-shadow);
+  color: var(--mv-ink);
+}
+
+/* The state is in :where() so that a lit key, whose rule is in modern.css, stays lit under the pointer. */
+@media (hover: hover) {
+  .mv-page .panel-button-key.panel-button-key:where(:hover:not(:disabled)),
+  .mv-page .kp-strip-key:where(:hover:not(:disabled)),
+  .mv-page .stepper-key.stepper-key:where(:hover:not(:disabled)),
+  .mv-page .seq-key:where(:hover:not(:disabled)),
+  .mv-page .seq-slot:where(:hover:not(:disabled)),
+  .mv-page .seq-slot-store:where(:hover:not(:disabled)),
+  .mv-page .seq-section:where(:hover:not(:disabled)),
+  .app-main.is-modern .start-card button:where(:hover:not(:disabled)),
+  .mv-menu-panel .connect-bar.connect-bar button:where(:hover:not(:disabled)) {
+    background: var(--mv-key-face-hover);
+  }
+}
+
+/* A lit key takes the color its plastic has in the panel views. */
+.mv-page .panel-button-key.is-orange,
+.mv-page .seq-key.is-orange,
+.mv-page .seq-slot.is-orange,
+.mv-page .seq-slot-store.is-orange,
+.app-main.is-modern .start-card button.is-primary,
+:root:has(.mv-header) .about-dialog button.is-primary,
+:root:has(.mv-header) .crash-notice button.is-primary {
+  --mv-lit: var(--mv-orange);
+}
+
+.mv-page .panel-button-key.is-blue,
+.mv-page .seq-key.is-blue,
+.mv-page .seq-slot.is-blue,
+.mv-page .seq-section.is-blue {
+  --mv-lit: var(--mv-blue);
+}
+
+/* Every fourth group of pattern steps is tinted, as the blue keys are on the synth. */
+.mv-page .seq-section.is-blue:not(.is-on) {
+  background: linear-gradient(color-mix(in srgb, var(--mv-blue) 16%, transparent), transparent), var(--mv-key-face);
+}
+
+.mv-page .seq-key.is-on:not(:focus-visible) {
+  outline: none;
+}
+
+/* The open slot is lit; outlines stay for what the arrow keys are on. */
+.mv-page .seq-slot.is-current:not(:focus-visible) {
+  outline: none;
+}
+
+.mv-page .seq-slot.is-armed {
+  outline: 3px solid var(--kiwi-led-on);
+}
+
+/* ---- Faders and switches ---- */
+
+.mv-page .fader-tick {
+  background: var(--mv-tick-major);
+}
+
+.mv-page .fader-slot,
+.mv-page .panel-switch-well {
+  background: var(--mv-well);
+  box-shadow: var(--mv-slot-shadow);
+}
+
+.mv-page .fader-slot::before {
+  content: '';
+  position: absolute;
+  bottom: 2px;
+  left: 2px;
+  right: 2px;
+  height: calc(var(--fader-at) * (100% - var(--cap-h)) + var(--cap-h) / 2 - 2px);
+  border-radius: 2px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--mv-cream) 75%, white), var(--mv-cream) 30%, color-mix(in srgb, var(--mv-cream) 60%, black));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--mv-cream) 40%, transparent);
+}
+
+.mv-page .fader-cap,
+.mv-page .fader-body.is-dragging .fader-cap,
+.mv-page .panel-switch-lever {
+  border-radius: 3px;
+  background: var(--mv-cap-face);
+  box-shadow: var(--mv-cap-shadow);
+}
+
+.mv-page .fader-body:focus-visible .fader-cap {
+  box-shadow:
+    0 0 0 2px var(--mv-focus),
+    var(--mv-cap-shadow);
+}
+
+.mv-page .fader-cap-line {
+  background: var(--mv-ink);
+}
+
+/* ---- LED displays and readouts ---- */
+
+.mv-page .seven-seg,
+.mv-page .seq-led {
+  --kiwi-seg-on: var(--mv-seg-on);
+  position: relative;
+  background: var(--mv-display-face);
+  box-shadow:
+    var(--mv-glass-shadow),
+    0 0 14px -4px var(--kiwi-seg-halo);
+}
+
+.mv-page .seven-seg > * {
+  position: relative;
+}
+
+.mv-page .seven-seg::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--mv-dots);
+  pointer-events: none;
+}
+
+/* A field takes no pseudo-element, so its dots are a background layer. */
+.mv-page .seq-led {
+  background: var(--mv-dots), var(--mv-display-face);
+  text-shadow:
+    0 0 2px var(--kiwi-lcd-halo),
+    0 0 12px var(--kiwi-seg-halo);
+}
+
+.mv-page .library-slot-name {
+  --kiwi-seg-on: var(--mv-seg-on);
+  background: var(--mv-display-face);
+  box-shadow: var(--mv-glass-shadow);
+}
+
+.mv-page .library-slot.is-selected {
+  box-shadow:
+    inset 0 0 0 1px var(--mv-orange),
+    0 0 12px color-mix(in srgb, var(--mv-orange) 40%, transparent);
+}
+
+.mv-page .seq-name,
+.mv-page .seq-pick,
+.mv-page .seq-setting {
+  background: var(--kiwi-readout-bg);
+  box-shadow: var(--mv-glass-shadow);
+}
+
+.mv-page .seq-name,
+.mv-page .seq-pick {
+  text-shadow: 0 0 12px color-mix(in srgb, currentColor 55%, transparent);
+}
+
+/* ---- The sequence in glass ---- */
+
+.mv-page .seq-roll,
+.mv-page .seq-overview {
+  border-radius: 4px;
+  box-shadow: var(--mv-glass-shadow);
+}
+
+.mv-page .seq-note.is-chosen,
+.mv-page .seq-note.is-playing {
+  box-shadow:
+    inset 0 1px 0 var(--mv-shine),
+    0 0 10px color-mix(in srgb, var(--kiwi-lit) 55%, transparent);
+}
+
+.mv-page .seq-lane-bar {
+  box-shadow: 0 0 8px color-mix(in srgb, var(--seq-lane-color) 40%, transparent);
+}
+
+/* ---- Popovers, dialogs and the connect card ---- */
+
+/* Menus stay dark, under glass, with the same lit top edge */
+.mv-menu-panel,
+.mv-find-list.mv-find-list {
+  background: var(--mv-glass);
+  border-color: var(--mv-drop);
+  border-radius: 6px;
+  box-shadow:
+    inset 0 1px 0 var(--mv-edge),
+    0 0 0 1px var(--mv-lift),
+    0 8px 20px var(--mv-shade);
+}
+
+.app-main.is-modern .start-card,
+:root:has(.mv-header) .about-dialog,
+:root:has(.mv-header) .crash-notice {
+  background: var(--mv-plate-face);
+  border-color: var(--mv-drop);
+  border-radius: 6px;
+  box-shadow:
+    inset 0 1px 0 var(--mv-edge),
+    0 0 0 1px var(--mv-drop),
+    0 14px 34px var(--mv-drop);
+}
+
+:root:has(.mv-header) .crash-notice {
+  border: 2px solid var(--color-error);
+}
+
+.mv-menu-panel .connect-bar.connect-bar select,
+.app-main.is-modern .start-card select {
+  background: var(--mv-key-face);
+  border: none;
+  box-shadow: var(--mv-key-shadow);
+}
+
+.mv-menu-panel .connect-bar-help {
+  background: var(--mv-well);
+  border: none;
+  box-shadow: var(--mv-glass-shadow);
+}

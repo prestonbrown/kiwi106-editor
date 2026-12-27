@@ -1,6 +1,7 @@
 <script lang="ts">
   import { val } from '../patchValues.svelte';
   import { bendPoint, changedStages, envelopePoints, grab, type Grabbed, type Handle, moveEnvelope, type Point } from './envelope';
+  import EnvMotion from './motion/EnvMotion.svelte';
   import { newGesture } from './history';
   import { session } from './session.svelte';
 
@@ -74,11 +75,15 @@
   <svg class={['mv-graph-plot', { 'is-dragging': held }]} aria-hidden="true" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
     <g transform="translate({PAD} {PAD})">
       <path class="mv-graph-grid" d="M0 {ih} H{iw} M{iw * 0.7} 0 V{ih}" />
+      <defs><linearGradient id="mv-fill-env{n}" x2="0" y2="1"><stop class="mv-fill-top" offset="0" /><stop class="mv-fill-end" offset="1" /></linearGradient></defs>
+      <path class="mv-graph-scale" d={[0.25, 0.5, 0.75].map((q) => `M0 ${q * ih}H${iw}`).join('')} />
       <path class="mv-graph-area" d="{line} Z" />
+      <path class="mv-graph-halo" d={line} /><path class="mv-graph-halo mv-graph-halo-near" d={line} /><path class="mv-graph-halo mv-graph-halo-line" d={line} />
       <path class="mv-graph-line" d={line} />
       {#each HANDLES as k (k.id)}
         <circle class={['mv-graph-handle', { 'is-held': held === k.id }]} cx={k.at.x} cy={k.at.y} r="5.5" data-handle={k.id}><title>{k.name}</title></circle>
       {/each}
     </g>
   </svg>
+  <EnvMotion {env} points={p} {w} {h} pad={PAD} />
 </div>

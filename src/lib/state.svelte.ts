@@ -5,7 +5,7 @@ import { demoPatches } from './midi/demoPatches';
 import { accessFailure, lacksMidi, type MidiAccess, PROBLEMS } from './connection';
 import { KiwiClient } from './midi/client';
 import { ClockRelay } from './midi/clock';
-import { evenTicks, TICKS_PER_BEAT } from './protocol/timing';
+import { evenTicks, tempoBpm, TICKS_PER_BEAT } from './protocol/timing';
 import { follow, type MidiPorts, openMidiPorts } from './midi/ports';
 import { type EditBuffers, NOT_PUT_BACK, readStoredNames, restoreEditBuffers, sameBytes, saveEditBuffers, type SlotKind, SLOT_PARAM } from './midi/slotNames';
 import { SimTransport, VirtualKiwi } from './midi/simulator';
@@ -83,6 +83,9 @@ export interface LoadedSlots {
   pattern?: Uint8Array;
 }
 
+/** Where a sound that takes over the screen comes from: the synth's memory, the person, or the plugin's host. */
+type SoundSource = 'synth' | 'person' | 'host';
+
 class AppState {
   status = $state<ConnStatus>('idle');
   error = $state('');
@@ -95,6 +98,8 @@ class AppState {
   outputs = $state<{ id: string; name: string }[]>([]);
   inputId = $state('');
   outputId = $state('');
+  /** Another copy of the plugin plays the same synth. */
+  synthShared = $state(false);
   midiAccess = $state<MidiAccess>(lacksMidi() ? 'unavailable' : 'unasked');
   /** When the latest message went each way, on performance.now()'s clock. Read on a timer. */
   lastIn = -Infinity;
@@ -126,8 +131,12 @@ class AppState {
   /** Counts auditions, so that a sound asked for before the latest one is ignored. */
   private auditions = 0;
   private soundListeners = new Set<(left: LeftSound) => void>();
+  private shownListeners = new Set<(sound: Uint8Array, readFromSynth: boolean) => void>();
+  private moveListeners = new Set<(id: string, value: number) => void>();
   private storedListeners = new Set<(sound: Uint8Array) => void>();
   private slotListeners = new Set<(loaded: LoadedSlots | null) => void>();
+  private trackNotes = new Set<number>();
+  private playedListeners = new Set<(note: number, on: boolean) => void>();
   private noteListeners = new Set<(note: number, on: boolean, at: number, channel: number) => void>();
   /** The keys held down, with the channel each was played on. */
   private heldNotes = new Map<number, number>();
@@ -155,6 +164,13 @@ class AppState {
   private clockMissing = false;
   private lastPortamentoRate = DEFAULT_PORTAMENTO_RATE;
 
+  /** The tempo things keep time by: the clock source's while one is heard, else the settings'. */
+  get bpm(): number {
+    void this.rev;
+    if (this.clockFrom && this.clockBpm) return this.clockBpm;
+    return tempoBpm(this.editBuffer, this.globals);
+  }
+
   log = $state.raw<LogEntry[]>([]);
   client = $state.raw<KiwiClient | null>(null);
   /** Counts disconnects, so that a search can tell it has been overtaken. */
@@ -163,6 +179,8 @@ class AppState {
   private inputAway = '';
   private outputAway = '';
   private midi: MidiPorts | null = null;
+  /** The remembered ports have been chosen once, so that Any stays Any when picked after that. */
+  private portsRecalled = false;
   private opening: Promise<MidiPorts> | null = null;
   private pendingParams = new Map<number, [number, number, number]>();
   private pendingBuffer = false;
@@ -192,6 +210,27 @@ class AppState {
     this.soundListeners.add(listener);
   }
 
+  /**
+   * Calls `listener` with each sound that becomes the connected synth's own: loaded, read again, imported or renamed.
+   * Sounds read for their names or for a backup, and the demo's, are not told. It comes before any message that sends it.
+   */
+  onShownSound(listener: (sound: Uint8Array, readFromSynth: boolean) => void): void {
+    this.shownListeners.add(listener);
+  }
+
+  /** Calls `listener` with each setting a person moves on the connected synth, before the message that sends it. */
+  onMove(listener: (id: string, value: number) => void): void {
+    this.moveListeners.add(listener);
+  }
+
+  private get onRealSynth(): boolean {
+    return this.client !== null && !this.demo;
+  }
+
+  private tellShown(readFromSynth: boolean): void {
+    if (this.onRealSynth) for (const l of this.shownListeners) l(this.editBuffer, readFromSynth);
+  }
+
   /** Calls `listener` with the sound just stored from the edit buffer. */
   onStored(listener: (sound: Uint8Array) => void): void {
     this.storedListeners.add(listener);
@@ -200,6 +239,11 @@ class AppState {
   /** Calls back when something else has replaced the pattern or sequence in the synth's memory; null if it is not known with what. */
   onSlotsLoaded(listener: (loaded: LoadedSlots | null) => void): void {
     this.slotListeners.add(listener);
+  }
+
+  /** Calls back for each note the editor, or the host's track in the plugin, plays on the synth. */
+  onPlayedNote(listener: (note: number, on: boolean) => void): void {
+    this.playedListeners.add(listener);
   }
 
   /** Calls back for each note the synth sends, from its keys or its sequencer. */
@@ -240,10 +284,12 @@ class AppState {
       this.fail(new Error(why.message));
       return;
     }
-    const saved = JSON.parse(localStorage.getItem(PORT_PREF_KEY) ?? 'null');
+    if (this.portsRecalled) return;
+    const saved = (await this.midi.inUse?.()) ?? JSON.parse(localStorage.getItem(PORT_PREF_KEY) ?? 'null');
     if (saved) {
       this.inputId ||= this.inputs.find((p) => p.name === saved.input)?.id ?? '';
       this.outputId ||= this.outputs.find((p) => p.name === saved.output)?.id ?? '';
+      this.portsRecalled = !!this.inputId && !!this.outputId;
     }
   }
 
@@ -340,6 +386,7 @@ class AppState {
     if (this.synthBusy) return;
     if (this.namesJob) await this.putBackNames();
     this.disconnect();
+    this.error = '';
     // The demo's sound takes the place of the one on screen.
     this.unsentSound = false;
     const attempt = this.attempt;
@@ -388,16 +435,37 @@ class AppState {
     this.status = 'connected';
     this.note(`Connected: Kiwi-106 program v${reply.programVersion}, bootloader v${reply.bootloaderVersion} build ${reply.build}, device ID ${reply.deviceId + 1}`);
     try {
+      // The plugin has its sound at hand, so it shows even if the synth misses a question.
+      const held = !this.unsentSound && (await this.takeHeldSound(client));
       await this.loadGlobals();
       if (this.unsentSound && !this.demo) {
+        this.tellShown(false);
         await client.sendEditBuffer(this.sounding());
         this.unsentSound = false;
-      } else await this.loadEditBuffer(false);
+      } else if (!held) await this.loadEditBuffer(false);
     } catch (e) {
       this.failFrom(client, e);
     }
     if (this.client !== client) return;
     if (this.clockFrom && !this.demo) this.setClockFrom(this.clockFrom);
+  }
+
+  /** In the plugin, the song's sound is on the synth already or on its way there. False when there is none. */
+  private async takeHeldSound(client: KiwiClient): Promise<boolean> {
+    const held = this.demo ? null : await this.midi?.heldSound?.();
+    if (!held || this.client !== client) return false;
+    this.takeHostSound(held);
+    return true;
+  }
+
+  /** Shows a sound the plugin's host has brought. The plugin sends it to the synth, so nothing is sent from here. */
+  takeHostSound(sound: Uint8Array): void {
+    if (!this.onRealSynth) return;
+    // A sound asked for earlier is older.
+    this.auditions++;
+    this.dropPending();
+    this.stranded.clear();
+    if (!sameBytes(sound, this.editBuffer)) this.replaceSound(sound, null, false, 'host');
   }
 
   // ---- Imported patches --------------------------------------------------------------------
@@ -568,7 +636,7 @@ class AppState {
     await this.read(client, request, (p) => {
       if (!this.demo) this.takeBackStranded(p);
       // The sound already being edited keeps its EDITED light and its history.
-      if (!sameBytes(p, this.editBuffer)) this.replaceSound(p, samePatch ? this.currentIndex : null, false);
+      if (!sameBytes(p, this.editBuffer)) this.replaceSound(p, samePatch ? this.currentIndex : null, false, 'synth');
     });
   }
 
@@ -578,7 +646,7 @@ class AppState {
     if (!client || this.jobRunning) return;
     await this.read(client, () => client.getPatch(index), (p) => {
       this.library = this.library.map((x, i) => (i === index ? p.slice() : x));
-      this.replaceSound(p, index, false);
+      this.replaceSound(p, index, false, 'synth');
       // A patch that names no slot leaves the pattern and sequence in memory alone.
       if (SLOT_OFFSETS.some((o) => p[o])) this.slotsLoaded();
     });
@@ -593,7 +661,7 @@ class AppState {
     await this.afterNames(client, () => {
       this.dropPending();
       const same = index === this.currentIndex && sameBytes(chosen, this.editBuffer);
-      if (!same) this.replaceSound(chosen, index, index === null);
+      if (!same) this.replaceSound(chosen, index, index === null, 'person');
       return client?.sendEditBuffer(this.sounding());
     });
   }
@@ -605,6 +673,7 @@ class AppState {
     this.currentIndex = index;
     this.dirty = dirty;
     this.touch();
+    this.tellShown(false);
     this.queueSound();
   }
 
@@ -660,7 +729,7 @@ class AppState {
         this.fail(e);
       }
       if (this.client !== client) return;
-      if (current && !this.dirty && !sameBytes(current, this.editBuffer)) this.replaceSound(current, this.currentIndex, false);
+      if (current && !this.dirty && !sameBytes(current, this.editBuffer)) this.replaceSound(current, this.currentIndex, false, 'person');
       await this.resendSound().catch((e) => this.fail(e));
     });
   }
@@ -735,7 +804,7 @@ class AppState {
     this.currentIndex = index;
     this.dirty = !sameBytes(buffer, sent);
     if (written.adjusted.length) {
-      if (!this.dirty) this.replaceSound(stored.slice(), index, false);
+      if (!this.dirty) this.replaceSound(stored.slice(), index, false, 'synth');
       this.failFrom(client, new Error(`Stored. The Kiwi-106 changed: ${written.adjusted.join(', ')}.`));
     }
     this.resendStepValues();
@@ -744,13 +813,14 @@ class AppState {
     return true;
   }
 
-  private replaceSound(sound: Uint8Array, index: number | null, dirty: boolean): void {
+  private replaceSound(sound: Uint8Array, index: number | null, dirty: boolean, from: SoundSource): void {
     const left = { buffer: this.editBuffer, index: this.currentIndex, dirty: this.dirty };
     this.editBuffer = sound;
     this.currentIndex = index;
     this.dirty = dirty;
     for (const l of this.soundListeners) l(left);
     this.touch();
+    if (from !== 'host') this.tellShown(from === 'synth');
   }
 
   /**
@@ -800,8 +870,18 @@ class AppState {
     this.touch();
     // With no synth there is nothing to send: connecting reads its sound afresh.
     if (!this.client) return;
+    if (this.onRealSynth) for (const l of this.moveListeners) l(def.id, value);
     if (NEEDS_WHOLE_PATCH.has(def.id)) return this.queueSound();
     this.queueParam(def);
+  }
+
+  /** Shows settings that something else has already changed on the synth: the host's automation, in the plugin. */
+  followSettings(values: Record<string, number>): void {
+    for (const [id, value] of Object.entries(values)) {
+      const def = PATCH_PARAM_BY_ID.get(id);
+      if (def && setParam(this.editBuffer, def, value).length) this.dirty = true;
+    }
+    this.touch();
   }
 
   private queueParam(def: ParamDef): void {
@@ -856,6 +936,7 @@ class AppState {
     for (let i = 0; i < 20; i++) this.editBuffer[i] = i < name.length ? name.charCodeAt(i) & 0x7f : 0x20;
     this.dirty = true;
     this.touch();
+    this.tellShown(false);
     this.queueSound();
   }
 
@@ -1018,7 +1099,7 @@ class AppState {
       this.savedBuffers = { ...before, synth };
       try {
         const current = await work(client);
-        if (current && this.client === client && !this.dirty && !sameBytes(current, this.editBuffer)) this.replaceSound(current, this.currentIndex, false);
+        if (current && this.client === client && !this.dirty && !sameBytes(current, this.editBuffer)) this.replaceSound(current, this.currentIndex, false, 'person');
       } finally {
         if (this.client !== client) throw new Error(NOT_PUT_BACK);
         await this.resendSound().catch((e) => this.fail(e));
@@ -1055,12 +1136,24 @@ class AppState {
     const channel = this.noteChannel();
     this.heldNotes.set(note, channel);
     this.play(this.client, Uint8Array.of(0x90 | channel, note & 0x7f, velocity));
+    for (const l of this.playedListeners) l(note, true);
   }
 
   noteOff(note: number): void {
     const channel = this.heldNotes.get(note) ?? this.noteChannel();
     this.heldNotes.delete(note);
     if (this.client) this.play(this.client, Uint8Array.of(0x80 | channel, note & 0x7f, 0));
+    for (const l of this.playedListeners) l(note, false);
+  }
+
+  /** A note the plugin has played for the host's track; null when the host ends them all. */
+  trackPlayed(note: number | null, on: boolean): void {
+    const notes = note === null ? [...this.trackNotes] : [note];
+    for (const n of notes) {
+      if (on) this.trackNotes.add(n);
+      else this.trackNotes.delete(n);
+      for (const l of this.playedListeners) l(n, on);
+    }
   }
 
   /** Lets go of every held key while the synth it sounds on can still be told. */

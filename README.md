@@ -67,6 +67,17 @@ Built on Ubuntu 22.04; it needs a system at least that new.
 - **Debian, Ubuntu, Pop!_OS:** `sudo apt install ./` and the `.deb` file name.
 - **Fedora, openSUSE:** install the `.rpm` with `dnf` or `zypper`.
 
+### Plugin for music programs
+
+The same editor as a VST3, and an AU on a Mac. It plays the Kiwi-106 from a track, automates its settings, and keeps the
+sound with the song. The sound still comes from the synth.
+
+Get the file with `plugin` in its name from the [Releases](../../releases) page. Its `README.txt` says where to copy
+the plugin. [How to use it](https://prestonbrown.github.io/kiwi106-editor/manual/#plugin).
+
+Tested with a Kiwi-106 in Ableton Live 12 on a Mac. The Linux plugin has not been tried in a music program, and the
+Windows plugin not with a synth or a music program.
+
 ### In a browser
 
 Open <https://prestonbrown.github.io/kiwi106-editor/app/> in **Chrome or Edge** and allow MIDI access when asked.
