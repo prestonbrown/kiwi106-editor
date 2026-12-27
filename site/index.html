@@ -1,7 +1,139 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kiwi-106 Editor</title>
-<meta http-equiv="refresh" content="0; url=app/">
-<p><a href="app/">Open the Kiwi-106 Editor</a></p>
+<meta name="description" content="A free editor and librarian for the Kiwi-106 upgrade to the Juno-106. Runs on Linux, Windows and Mac, or in your browser.">
+<meta property="og:title" content="Kiwi-106 Editor">
+<meta property="og:description" content="A free editor and librarian for the Kiwi-106 upgrade to the Juno-106.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://prestonbrown.github.io/kiwi106-editor/">
+<meta property="og:image" content="https://prestonbrown.github.io/kiwi106-editor/img/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<style>
+:root{color-scheme:dark;--panel:#464851;--panel-low:#33353c;--cheek:#1b191a;--ink:#fff;--soft:#d4d5d7;--red:#d9213f;--blue:#2ba3dc;--orange:#f7982f;--cream:#e4d5a9;--dark:#17171a}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--cheek);color:var(--ink);font:17px/1.55 "Helvetica Neue",Helvetica,Arial,"Liberation Sans",sans-serif;overflow-x:clip}
+a{color:inherit}
+img{display:block;max-width:100%;height:auto}
+h1,h2{margin:0;line-height:1.05;font-weight:700;letter-spacing:-.015em;text-wrap:balance}
+h1{font-size:clamp(34px,5.2vw,52px)}
+h2{font-size:clamp(27px,3.4vw,38px)}
+h3{margin:0;font-size:19px;line-height:1.25}
+p{margin:0;max-width:62ch;color:var(--soft)}
+.home-band{padding:clamp(40px,6vw,84px) max(5vw,16px)}
+.home-in{max-width:1240px;margin:auto}
+.home-top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px max(5vw,16px)}
+.home-top strong{font-size:18px}
+.home-top nav{display:flex;gap:4px}
+.home-top nav a{padding:12px;text-decoration:none;color:var(--soft)}
+.home-top nav a:hover{color:var(--ink);text-decoration:underline}
+.home-hero{background:var(--panel);border-top:14px solid var(--red);padding:clamp(32px,5vw,64px) 0 0}
+.home-lead{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:20px 56px;align-items:end;padding:0 max(5vw,16px);max-width:calc(1240px + 10vw);margin:auto}
+.home-lead p{font-size:18px;color:var(--ink)}
+.home-keys{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
+.home-key{display:inline-flex;align-items:center;min-height:50px;padding:0 22px;border-radius:4px;background:var(--cream);color:var(--dark);font-weight:700;text-decoration:none;border-bottom:4px solid #b3a478}
+.home-key-main{background:var(--orange);border-bottom-color:#c96f14}
+.home-key:hover{filter:brightness(1.07)}
+.home-key:active{border-bottom-width:1px;margin-top:3px;min-height:47px}
+a:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.home-synth{margin:clamp(28px,4vw,52px) auto 0;padding:0 max(2vw,8px);max-width:1500px}
+.home-synth div{aspect-ratio:1448/468;overflow:hidden;border-radius:6px 6px 0 0;box-shadow:0 -2px 40px #0006}
+.home-synth img{width:103.6%;max-width:none;margin:-7.35% 0 0 -1.7%}
+.home-row{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:28px 56px;align-items:center}
+.home-row p{margin-top:14px}
+.home-shot{border-radius:6px;box-shadow:0 10px 36px #0007}
+.home-blue{background:#0f5f86}
+.home-blue p{color:#e3f2fa}
+.home-low{background:var(--panel-low)}
+.home-three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 48px;margin-top:32px}
+.home-three p{margin-top:8px}
+.home-gets{margin:28px 0 0;padding:0;list-style:none;border-top:2px solid #ffffff40}
+.home-gets li{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,8fr);gap:4px 32px;padding:18px 0;border-bottom:1px solid #ffffff2e}
+.home-need{margin-top:14px}
+.home-tell{margin-top:24px}
+.home-foot{padding:36px max(5vw,16px);border-top:8px solid var(--blue)}
+.home-foot p{font-size:15px}
+.home-foot p+p{margin-top:10px}
+@media(max-width:820px){.home-lead,.home-row,.home-three,.home-gets li{grid-template-columns:minmax(0,1fr)}.home-synth div{aspect-ratio:1448/900}.home-synth img{width:200%;margin:-14.2% 0 0 -3.3%}}
+@media(max-width:420px){.home-top nav a{padding:12px 7px}.home-key{width:100%;justify-content:center}}
+</style>
+</head>
+<body>
+<header class="home-top">
+  <strong>Kiwi-106 Editor</strong>
+  <nav><a href="learn/">Tutorials</a><a href="#download">Download</a><a href="https://github.com/prestonbrown/kiwi106-editor">GitHub</a></nav>
+</header>
+
+<main>
+<section class="home-hero">
+  <div class="home-lead">
+    <h1>See everything your Kiwi-106 can do</h1>
+    <div>
+      <p>If you put the Kiwi-106 upgrade in your Juno-106, you got a lot more synth than the front panel has room for. This free editor puts its settings on your screen, where you can see them and change them.</p>
+      <div class="home-keys">
+        <a class="home-key home-key-main" href="app/?demo">Try the demo</a>
+        <a class="home-key" href="#download">Download the beta</a>
+      </div>
+    </div>
+  </div>
+  <div class="home-synth"><div><img src="img/panel.webp" width="1500" height="950" alt="The editor's front panel view, showing the synth's sliders, buttons and keyboard"></div></div>
+</section>
+
+<section class="home-band">
+  <div class="home-in home-row">
+    <div>
+      <h2>Every setting on one page</h2>
+      <p>Move a slider and the synth changes with it. You can type an exact value, drag the envelope curves, undo a change you don't like, and compare two versions of a sound.</p>
+    </div>
+    <a href="img/modern.webp"><img class="home-shot" src="img/modern.webp" width="1500" height="950" loading="lazy" alt="The Modern view with LFO, DCO, filter, envelope and arpeggio settings"></a>
+  </div>
+</section>
+
+<section class="home-band home-blue">
+  <div class="home-in">
+    <h2>Look after your sounds</h2>
+    <div class="home-three">
+      <div><h3>Back up the whole synth</h3><p>All 512 patches, plus your patterns and sequences, go into one file. It takes a little over a minute, and you can put them back whenever you need to.</p></div>
+      <div><h3>Keep track of your patches</h3><p>See what's in each group by name, load a patch with a click, and store your own where you want it.</p></div>
+      <div><h3>Bring your old Juno sounds</h3><p>Open Juno-106 patch files, one sound or a whole bank, and play them on the Kiwi.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="home-band home-low">
+  <div class="home-in home-row">
+    <div>
+      <h2>Find the voice that's acting up</h2>
+      <p>These are old synths. Run the audio into your computer and the editor plays each voice in turn, then shows which one is quiet, silent or out of tune, and which trimmer adjusts it.</p>
+    </div>
+    <a href="img/diagnostics.webp"><img class="home-shot" src="img/diagnostics.webp" width="1500" height="765" loading="lazy" alt="The Diagnostics page with a scope, a voice test and a tuning meter"></a>
+  </div>
+</section>
+
+<section class="home-band" id="download">
+  <div class="home-in">
+    <h2>Get the beta</h2>
+    <p class="home-need">You need a Juno-106 with the Kiwi-106 upgrade and a MIDI interface connected both ways. This is a first beta, so back up your synth before you change anything.</p>
+    <ul class="home-gets">
+      <li><h3><a href="app/">In your browser</a></h3><p>Chrome or Edge on a computer. Nothing to install.</p></li>
+      <li><h3><a href="https://github.com/prestonbrown/kiwi106-editor/releases">Linux</a></h3><p>AppImage, .deb and .rpm. This is what it has been tested on.</p></li>
+      <li><h3><a href="https://github.com/prestonbrown/kiwi106-editor/releases">Windows</a></h3><p>Not tested yet. Windows will warn you that it doesn't know the publisher: click More info, then Run anyway.</p></li>
+      <li><h3><a href="https://github.com/prestonbrown/kiwi106-editor/releases">Mac</a></h3><p>Apple silicon and Intel. Not tested with a synth yet.</p></li>
+    </ul>
+    <p class="home-tell">If something goes wrong, please <a href="https://github.com/prestonbrown/kiwi106-editor/issues">tell me about it</a>.</p>
+  </div>
+</section>
+</main>
+
+<footer class="home-foot">
+  <div class="home-in">
+    <p>Made by Preston Brown. Free and open source under the GPL. <a href="https://github.com/prestonbrown/kiwi106-editor">Source code</a></p>
+    <p>Unofficial. Not affiliated with or endorsed by Kiwitechnics or Roland. The pictures show the demo, which lets you try the controls but makes no sound.</p>
+  </div>
+</footer>
+</body>
 </html>

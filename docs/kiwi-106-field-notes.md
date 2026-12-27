@@ -57,6 +57,10 @@ It runs about 0.3% slow at the settings in the middle.
   hold back ticks until they line up. With this, notes land 8-12 ms after the drum machine's tick, and recover within
   two notes of a sound load.
 - A patch tempo does not override the MIDI clock.
+- As Played starts with the first key pressed and keeps that order.
+- With more than one octave, a chord that holds both ends of an octave plays that note twice in a row.
+- Full swing: 184 and 90 ms at 110 BPM, two to one.
+- Unison works with the arp and the sequencer.
 - Random is truly random: no repeating cycle in 200 notes over three octaves.
 - Hold keeps the arpeggio going after the keys are released, and a new chord replaces the old one.
 
@@ -74,6 +78,12 @@ It runs about 0.3% slow at the settings in the middle.
 - Notes on MIDI OUT are the stored ones, not transposed.
 - Every step moves on to the next voice, whichever of the six note slots it is in.
 
+## Pattern
+
+- The pattern runs on the arp's clock with the arp switched off.
+- Pattern level at 4095 with the VCA as target closes the sound completely on steps that are off.
+- Level, target and clock are global settings: a patch does not carry them.
+
 ## Portamento
 
 - The on/off switch (`$56`) does nothing over MIDI. The synth glides whenever the rate is above zero.
@@ -86,6 +96,9 @@ It runs about 0.3% slow at the settings in the middle.
 
 - **LFO 2 in Plus mode stops**, and holds its lowest value, unless it is synced to the clock. A synced LFO 2 set to Plus
   still swings both ways. LFO 1's Plus mode works. Looks like a firmware fault.
+- **LFO 2's tempo sync ignores the note you pick.** Set to 1/4, 1/8 or 1/16 it always runs at a dotted quarter (820 ms at
+  110 BPM, 400 ms at 215). LFO 1's sync, the arp and sequencer rates and LFO 2's own rate make no difference. LFO 1 syncs
+  correctly, so give LFO 1 the part that has to be in time. *Unsure*: not tried on 2.07.
 - Free-running rate: 1500 is about 3.6 Hz, 2500 is 6.2 Hz, 3500 is 15 Hz.
 - The rate moves in steps: 1950 is 4.69 Hz, 2050 to 2140 is 5.09 Hz, 2230 to 2310 is 5.56 Hz.
 - DCO LFO amount 215 is a vibrato of about 14 cents each way (sine).

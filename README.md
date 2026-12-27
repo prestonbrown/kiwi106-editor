@@ -4,6 +4,8 @@ A patch editor and librarian for the Kiwitechnics Kiwi-106 upgrade to the Roland
 
 ## Try it in your browser
 
+- [Home page](https://prestonbrown.github.io/kiwi106-editor/)
+- [Tutorials](https://prestonbrown.github.io/kiwi106-editor/learn/)
 - [Open the editor](https://prestonbrown.github.io/kiwi106-editor/app/)
 - [Look around with the demo synth](https://prestonbrown.github.io/kiwi106-editor/app/?demo), no hardware needed
 

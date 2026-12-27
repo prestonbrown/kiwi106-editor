@@ -14,6 +14,7 @@
   import Diagnostics from './lib/ui/Diagnostics.svelte';
   import ModernHeader from './lib/ui/modern/ModernHeader.svelte';
   import { layout } from './lib/ui/layout.svelte';
+  import { openDemo } from './lib/ui/openSound';
 
   const PAGES = ['Patch', 'Library', 'Global'] as const;
   const TOOLS = ['Diagnostics', 'MIDI log'] as const;
@@ -21,7 +22,8 @@
   type Tab = (typeof TABS)[number];
   let tab = $state<Tab>((new URLSearchParams(location.search).get('tab') as Tab) ?? 'Patch');
 
-  if (new URLSearchParams(location.search).has('demo')) void app.connectDemo();
+  const query = new URLSearchParams(location.search);
+  if (query.has('demo')) void openDemo(query.get('sound'));
 
   let closeHeld = $state.raw<((held: boolean) => void) | null>(null);
   if ('isTauri' in globalThis) {
