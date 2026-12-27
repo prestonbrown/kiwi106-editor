@@ -36,8 +36,8 @@ The pictures show the built-in demo synth.
 
 ## Download
 
-Get the file for your system from the [Releases](../../releases) page. The builds are not signed by a paid
-developer certificate, so Windows and macOS warn you the first time.
+Get the file for your system from the [Releases](../../releases) page. The Windows build is
+not signed, so Windows warns you the first time.
 
 The beta has been used on Linux. The Windows and macOS builds have not been tested yet; reports are welcome.
 
@@ -53,14 +53,7 @@ version instead.
 ### macOS (Apple silicon and Intel)
 
 1. Open the `.dmg` and drag the app into Applications.
-2. Open the app. macOS says it cannot verify it. Close the message.
-3. Open **System Settings > Privacy & Security**, scroll down to **Security** and click **Open Anyway**. The button
-   stays there for about an hour after step 2.
-4. Confirm with **Open** and your password. This is needed once.
-
-If macOS says the app is damaged, run this in Terminal, then open it again:
-
-    xattr -dr com.apple.quarantine "/Applications/Kiwi-106 Editor.app"
+2. Open the app. macOS asks once whether to open an app from the internet. Click **Open**.
 
 ### Linux
 
@@ -126,7 +119,7 @@ switch on until you mean to store.
 - Tested with one synth, on firmware 2.04.
 - Backup and restore do not cover global settings.
 - No automatic updates. Download new versions from the Releases page.
-- The builds are unsigned.
+- The Windows build is not signed.
 - The browser version is untested in Firefox and does not work in Safari.
 
 ## Report a problem
