@@ -151,4 +151,6 @@ It runs about 0.3% slow at the settings in the middle.
   decay of 2.6 per semitone makes a slide of about 27 ms per octave.
 - Several takes with vibrato sound much wider than one take with an effect, because each has its own LFO phase.
 - HPF 3 with VCF cutoff 2400 gives a pad about 18 dB more above 8 kHz than HPF 2 with cutoff 2000.
+- To step past one voice while others are sounding: set velocity to VCA to 3 (100%). Velocity 127 plays at full level and
+  velocity 1 is silent, so a velocity 1 note uses up a turn. Use a different key each time.
 - Striking the same key twice can reuse its voice, so counting notes to predict the next voice fails there.
