@@ -1,0 +1,140 @@
+/* Shared Kiwi-106 panel print: legends, key rows and red section bars, used by every page. */
+
+.kp-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 10px 10px 4px;
+}
+
+.kp-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.kp-keys {
+  display: flex;
+  gap: 4px;
+  align-items: flex-end;
+}
+
+.kp-keys-tight {
+  gap: 2px;
+}
+
+.kp-legend {
+  font-family: var(--font-print);
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  color: var(--kiwi-print);
+  text-align: center;
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+
+.kp-legend-line {
+  align-self: stretch;
+  border-bottom: 1.5px solid currentColor;
+  padding-bottom: 2px;
+}
+
+.kp-tiny {
+  font-size: 8.5px;
+  letter-spacing: 0.06em;
+  min-height: 1em;
+  display: inline-block;
+}
+
+/* Silk-screened red bar with white bold legend */
+.kp-bar {
+  margin: 0 4px;
+  padding: 2px 10px 1px;
+  font-family: var(--font-print);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-align: center;
+  color: #fff;
+  background: linear-gradient(180deg, var(--kiwi-bar-hi), var(--kiwi-bar) 40%, var(--kiwi-bar-lo));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.25),
+    0 1px 0 rgb(0 0 0 / 0.25);
+}
+
+.kp-bar-pill {
+  padding: 0 var(--kiwi-pill-pad);
+  border-radius: 2px;
+  background: var(--kiwi-pill-bg);
+}
+
+.kp-bar-small {
+  font-size: 11.5px;
+  text-align: left;
+  margin: 0;
+}
+
+.kp-screw {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  flex: none;
+  background:
+    linear-gradient(135deg, transparent 44%, #3d3d3f 44%, #3d3d3f 56%, transparent 56%),
+    radial-gradient(circle at 35% 30%, #e6e7e9, var(--kiwi-metal) 40%, #6d6e71 100%);
+  box-shadow:
+    0 1px 1px rgb(0 0 0 / 0.6),
+    inset 0 -1px 1px rgb(0 0 0 / 0.35);
+}
+
+/* Small key on the brushed top strip */
+.kp-strip-key {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  padding: 4px 10px;
+  border-radius: 1px;
+}
+
+.kp-strip-legend {
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  color: var(--kiwi-print-dim);
+}
+
+.kp-strip-spacer {
+  flex: 1;
+}
+
+/* Red LED text, as in the patch-name window */
+.kp-lcd,
+input.kp-lcd {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--kiwi-seg-on);
+  text-shadow: 0 0 6px var(--kiwi-lcd-halo);
+  background: radial-gradient(ellipse at 50% 60%, var(--kiwi-lcd-glow), var(--kiwi-seg-bg) 80%);
+  text-transform: uppercase;
+}
+
+/* Aged, finely pebbled plastic. --plastic sets the color; --plastic-shade the light falling on it. */
+.kp-plastic {
+  --plastic-shade: linear-gradient(180deg, rgb(255 255 255 / 0.09), transparent 22%, transparent 70%, rgb(0 0 0 / 0.2));
+  background-color: var(--plastic, var(--kiwi-panel));
+  background-image:
+    linear-gradient(var(--kiwi-grain-veil), var(--kiwi-grain-veil)),
+    var(--kiwi-pebble),
+    var(--plastic-patina, var(--kiwi-patina)),
+    radial-gradient(ellipse 75% 90% at 38% 0%, rgb(255 255 255 / 0.1), transparent 70%),
+    linear-gradient(90deg, rgb(0 0 0 / 0.16), transparent 7%, transparent 93%, rgb(0 0 0 / 0.2)),
+    var(--plastic-shade);
+  background-blend-mode: normal, soft-light, soft-light, normal, normal, normal;
+}
+
+.is-aged {
+  --plastic-patina: var(--kiwi-patina-aged);
+  --kiwi-btn-white: #d8c48d;
+  --kiwi-btn-blue: #8ea59f;
+  --kiwi-print: #efe9d6;
+}

@@ -1,0 +1,44 @@
+# Building from source
+
+## Web editor
+
+    npm ci
+    npm run dev        # http://localhost:5173, add ?demo for the virtual synth
+    npm test
+    npm run check      # svelte-check and tsc
+    npm run build
+    npm run preview    # serves the built editor and prints its address
+
+`npm test` needs no files from anyone else. `npm run test:vendor` checks the protocol code against
+Kiwitechnics' factory patch file; run `scripts/fetch-ref.sh` first to download it into `ref/`, which is not
+committed.
+
+The protocol follows the SysEx tables in the Kiwi-106 Upgrade User Manual v207 (pages 46-55).
+
+## Desktop app
+
+The same editor in a [Tauri](https://v2.tauri.app/) window with native MIDI (`src-tauri/`). It needs Rust 1.95 or
+newer and the [Tauri system packages](https://v2.tauri.app/start/prerequisites/); on Linux also the ALSA
+development package (`libasound2-dev`).
+
+    npm run tauri dev
+    npm run tauri build
+    cd src-tauri && cargo test    # Linux; needs the ALSA sequencer, uses virtual ports only
+
+Debug builds, and builds with `--features test-hooks`, read `KIWI106_PORT_PREFIX`, which hides every port whose
+name does not start with it. Set it when testing with a real instrument connected.
+
+## Third-party notices
+
+After a dependency change, run `scripts/gen-third-party.py > THIRD-PARTY-LICENSES.md`. CI fails when it is stale.
+
+## Web version
+
+The Pages workflow publishes `main` to GitHub Pages. The repository's Pages source must be set to
+**GitHub Actions**.
+
+## Releasing
+
+1. Set the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`.
+2. Add a `## [<version>] - <date>` section to `CHANGELOG.md` and a `<release>` to the metainfo file in `src-tauri/linux/`.
+3. Push a `v<version>` tag. The Release workflow builds the installers into a draft prerelease.

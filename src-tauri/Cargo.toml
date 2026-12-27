@@ -1,0 +1,33 @@
+[package]
+name = "kiwi106-editor"
+version = "0.1.0-beta.1"
+edition = "2021"
+rust-version = "1.95"
+description = "Patch editor and librarian for the Kiwi-106"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+name = "kiwi106_editor_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+midir = "0.11"
+serde = { version = "1", features = ["derive"] }
+tauri = { version = "2", features = [] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+# The ALSA announce port, which says when a port goes.
+[target.'cfg(target_os = "linux")'.dependencies]
+alsa = ">=0.9, <0.13"
+
+[features]
+# `cargo tauri build` turns this on to embed the page instead of loading the dev server.
+custom-protocol = ["tauri/custom-protocol"]
+# The hooks debug builds have, in a release build, for timing it. Never for a build to hand out.
+test-hooks = []

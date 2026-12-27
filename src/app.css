@@ -1,0 +1,405 @@
+:root {
+  /* Kiwi-106 front panel, matched to photos of the instrument */
+  --kiwi-panel: #464851;
+  --kiwi-panel-hi: #52545e;
+  --kiwi-panel-lo: #3a3c44;
+  --kiwi-panel-lower: #6d6f71;
+  --kiwi-cheek: #231f20;
+  --kiwi-cheek-hi: #3a3536;
+  --kiwi-red: #d9213f;
+  --kiwi-red-lo: #b3142f;
+  --kiwi-blue-stripe: #2ba3dc;
+  --kiwi-btn-orange: #f7982f;
+  --kiwi-btn-orange-lo: #c96f14;
+  --kiwi-btn-white: #e4d5a9;
+  --kiwi-btn-white-lo: #b3a478;
+  --kiwi-btn-blue: #94b3be;
+  --kiwi-btn-blue-lo: #64828d;
+  --kiwi-led-on: #ff2a2a;
+  --kiwi-led-off: #4a1416;
+  --kiwi-led-green: #39e35a;
+  --kiwi-print: #ffffff;
+  --kiwi-print-dim: #d4d5d7;
+  --kiwi-slot: #141415;
+  --kiwi-seg-bg: #120404;
+  --kiwi-seg-on: #ff2418;
+  --kiwi-seg-off: #2c0b0b;
+  --kiwi-key-white: #f5f4f1;
+  --kiwi-key-white-lo: #d9d7cf;
+  --kiwi-key-black: #1d1d1f;
+  --kiwi-metal: #b9bbbe;
+  --kiwi-led-green-off: #10331a;
+  --kiwi-seg-glow: #2a0707;
+  --kiwi-seg-halo: rgb(255 30 20 / 0.6);
+  --kiwi-lcd-glow: #240606;
+  --kiwi-readout-bg: #07080b;
+  --kiwi-readout-pattern: #63c2ff;
+  --kiwi-readout-sequence: #ffb62e;
+  --kiwi-readout-font: ui-monospace, 'SF Mono', 'Cascadia Mono', 'DejaVu Sans Mono', monospace;
+  --kiwi-lcd-halo: rgb(255 36 24 / 0.7);
+  /* Laid over the pebble to quiet it */
+  --kiwi-grain-veil: transparent;
+
+  /* Section strips, and the label pill and center line an overlay may print on them */
+  --kiwi-bar: var(--kiwi-red);
+  --kiwi-bar-hi: #f2353c;
+  --kiwi-bar-lo: var(--kiwi-red-lo);
+  --kiwi-pill-bg: transparent;
+  --kiwi-pill-pad: 0px;
+  --synth-band-line: linear-gradient(transparent, transparent);
+  --synth-page1-ink: #fff;
+  --synth-page2-ink: #fff;
+
+  /* Other print on the synth that differs between overlays */
+  --synth-strip-blue: var(--kiwi-blue-stripe);
+  --synth-rule-right: var(--kiwi-blue-stripe);
+  --synth-rule-right-h: 6px;
+  --synth-table-rule: var(--kiwi-tag-red);
+  --synth-poly: var(--kiwi-tag-orange);
+  --synth-plate-bg: var(--kiwi-panel-lo);
+  --synth-plate-ink: #fff;
+
+  /* Plastics and controls */
+  --synth-cheek: #1f1f21;
+  --synth-lip-hi: rgb(255 255 255 / 0.4);
+  --synth-lip-mid: rgb(255 255 255 / 0.12);
+  --knob-face:
+    radial-gradient(circle at 42% 34%, #6a6b6e 0%, #4a4b4e 42%, #333437 62%, transparent 63%),
+    radial-gradient(circle at 50% 40%, #2c2d30 60%, #151517 100%);
+  --bender-ridge: linear-gradient(180deg, #55565a, #1c1c1e 30%, #0a0a0b);
+  --bender-lever: linear-gradient(90deg, #0c0c0d, #5c5d61 35%, #26272a 60%, #0a0a0b);
+
+  /* What the years leave on the panel */
+  --wear-grime: #1d1408;
+  --wear-coffee: #6d4316;
+  --wear-coffee-edge: #3d2309;
+
+  /* Page labels, colored as on the panel */
+  --kiwi-ink-page1: #d690e8;
+  --kiwi-ink-page2: #fff23a;
+  --kiwi-ink-page3: #93dc4e;
+  --kiwi-ink-page4: #2fb2ea;
+  --kiwi-ink-page5: #ff5f6e;
+  --kiwi-ink-orange: #ffa040;
+  --kiwi-ink-green: #4fd070;
+
+  /* Printed legend boxes */
+  --kiwi-tag-blue: #3f74c6;
+  --kiwi-tag-green: #14945a;
+  --kiwi-tag-red: #cf2340;
+  --kiwi-tag-teal: #74cbc0;
+  --kiwi-tag-orange: #ee5a2b;
+  --kiwi-lip: #56575a;
+
+  /* Oscilloscope tube */
+  --scope-glass: #06140d;
+  --scope-grid: #1f5a3a;
+  --scope-trace: #7dffb0;
+
+  /* Matte plastic grain, tiled over every panel surface */
+  --kiwi-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+
+  /* Fine molded pebble, lit from the upper left; mid gray, for soft-light blending */
+  --kiwi-pebble: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='p' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='turbulence' baseFrequency='0.75' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.6 0.6 0 0 0'/%3E%3CfeDiffuseLighting surfaceScale='0.42' diffuseConstant='0.72' lighting-color='%23fff'%3E%3CfeDistantLight azimuth='250' elevation='45'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23p)'/%3E%3C/svg%3E");
+  /* Broad uneven tone from handling and age; mid gray, for soft-light blending */
+  --kiwi-patina: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='420'%3E%3Cfilter id='w' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.004 0.007' numOctaves='3' seed='21' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0.120 0.080 0 0 0.400 0.120 0.080 0 0 0.400 0.120 0.080 0 0 0.400 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='900' height='420' filter='url(%23w)'/%3E%3C/svg%3E");
+  --kiwi-patina-aged: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='420'%3E%3Cfilter id='w' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.004 0.007' numOctaves='3' seed='21' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0.450 0.300 0 0 0.125 0.450 0.300 0 0 0.125 0.450 0.300 0 0 0.125 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='900' height='420' filter='url(%23w)'/%3E%3C/svg%3E");
+
+  --color-bg: var(--kiwi-cheek);
+  --color-panel: var(--kiwi-panel);
+  --color-panel-raised: var(--kiwi-panel-hi);
+  --color-border: #7a7c7f;
+  --color-text: var(--kiwi-print);
+  --color-text-dim: var(--kiwi-print-dim);
+  --color-accent: var(--kiwi-btn-orange);
+  --color-ok: var(--kiwi-led-green);
+  --color-warn: var(--kiwi-ink-page2);
+  --color-error: var(--kiwi-led-on);
+  --color-track: #2e2f31;
+
+  --radius: 3px;
+  --gap: 12px;
+  --font-ui: 'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif;
+  --font-print: 'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', 'DejaVu Sans Mono', monospace;
+  --font-wordmark: 'Eurostile Extended', 'Microgramma', 'Michroma', 'Arial Black', sans-serif;
+
+  --z-raised: 1;
+  --z-header: 10;
+  --z-overlay: 20;
+
+  color-scheme: dark;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  color: var(--color-text);
+  background: var(--color-bg);
+}
+
+/* The modern view: the panel's colors laid flat, sized to the window */
+:root {
+  --mv-rule: rgb(255 255 255 / 0.13);
+  --mv-tick: rgb(255 255 255 / 0.1);
+  --mv-tick-major: rgb(255 255 255 / 0.26);
+  --mv-chrome: #1b1c1f;
+  --mv-key-ink: #1d1d1f;
+  --mv-key-off: #2b2c31;
+  --mv-key-off-hover: #383a41;
+  --mv-blue: #7cc4ea;
+  --mv-green: #6fd68a;
+  --mv-changed: #ffb45e;
+  --mv-bad: #ff6b6b;
+  --mv-cap: #0c0c0d;
+  --mv-focus: #7fd0ff;
+  --mv-shade: rgb(0 0 0 / 0.45);
+  --mv-tint: rgb(0 0 0 / 0.14);
+  --mv-page-x: 24px;
+  --mv-gap: clamp(6px, 0.55vw, 12px);
+  --mv-column-w: clamp(38px, 3.45vw, 66px);
+  --mv-key-h: clamp(25px, 2.7dvh, 32px);
+  --mv-chip-h: clamp(21px, 2.3dvh, 26px);
+  --mv-text: clamp(11px, 0.72vw + 1.8px, 14px);
+  --mv-text-head: clamp(12px, 0.5vw + 6px, 15px);
+  --mv-text-input: var(--mv-text);
+  /* 23 letters of the monospaced type, which are 0.61 em wide, and padding */
+  --mv-readout-w: calc(23 * 0.61 * var(--mv-text-input) + 12px);
+  --mv-text-bar: 13px;
+  --mv-text-find: 13px;
+  --mv-text-chip: clamp(10.5px, 0.55vw + 4px, 12.5px);
+  --mv-bar-h: 28px;
+  --mv-keys-h: clamp(84px, 13dvh, 140px);
+
+  /* What the page takes with every section at its least height; it grows with the type.
+     The faders and drawings share the rest of the window. */
+  --mv-needs: calc(598px + 15.5vw);
+  --mv-keys-take: 0px;
+  --mv-spare: clamp(0px, 100dvh - var(--mv-needs) - var(--mv-keys-take), 420px);
+}
+
+/* Two lines of keys over the oscillator, and a line more of sections */
+@media (max-width: 1199px) {
+  :root {
+    --mv-page-x: 12px;
+    --mv-needs: 860px;
+  }
+}
+
+/* Fingers: nothing to press is under 44 px, and Safari zooms in on a field with type under 16 px. */
+@media (pointer: coarse) {
+  :root {
+    --mv-touch: 44px;
+    --mv-column-w: var(--mv-touch);
+    --mv-key-h: var(--mv-touch);
+    --mv-chip-h: var(--mv-touch);
+    --mv-bar-h: var(--mv-touch);
+    --mv-text-input: 16px;
+    --mv-text-find: 16px;
+    --mv-page-x: 12px;
+    --mv-keys-h: clamp(120px, 19dvh, 190px);
+    --mv-needs: 960px;
+  }
+}
+
+/* Taken from the panel, so an overlay's own colors carry over */
+:root,
+.is-jupiter {
+  --mv-plate: var(--kiwi-panel);
+  --mv-well: var(--kiwi-slot);
+  --mv-ink: var(--kiwi-print);
+  --mv-ink-dim: var(--kiwi-print-dim);
+  --mv-cream: var(--kiwi-btn-white);
+  --mv-orange: var(--kiwi-btn-orange);
+}
+
+/* Slots, drawings and caps need to stand out from a panel that is itself black. */
+.is-jupiter {
+  --mv-well: #050506;
+  --mv-cap: #3a3b41;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    var(--kiwi-grain),
+    radial-gradient(ellipse at 50% -10%, #3b3739 0%, #1b1819 55%, #0e0c0d 100%);
+  background-attachment: fixed;
+}
+
+button,
+select,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+/* Molded plastic key, lit from above */
+button {
+  --btn-face: var(--kiwi-btn-white);
+  --btn-edge: var(--kiwi-btn-white-lo);
+  position: relative;
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.55) 0%, rgb(255 255 255 / 0) 38%, rgb(0 0 0 / 0) 70%, rgb(0 0 0 / 0.14) 100%),
+    var(--btn-face);
+  color: #1d1d1f;
+  border: none;
+  border-radius: var(--radius);
+  padding: 6px 12px;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.7),
+    inset 0 -3px 0 var(--btn-edge),
+    0 1px 0 rgb(0 0 0 / 0.55),
+    0 3px 5px rgb(0 0 0 / 0.45);
+  transition:
+    transform 60ms ease-out,
+    box-shadow 60ms ease-out;
+}
+
+button:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+
+button:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.4),
+    inset 0 -1px 0 var(--btn-edge),
+    0 0 0 rgb(0 0 0 / 0.55),
+    0 1px 2px rgb(0 0 0 / 0.5);
+}
+
+:focus-visible {
+  outline: 2px solid var(--kiwi-blue-stripe);
+  outline-offset: 2px;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+button.is-primary,
+button.is-orange {
+  --btn-face: var(--kiwi-btn-orange);
+  --btn-edge: var(--kiwi-btn-orange-lo);
+  font-weight: 600;
+}
+
+button.is-blue {
+  --btn-face: var(--kiwi-btn-blue);
+  --btn-edge: var(--kiwi-btn-blue-lo);
+}
+
+select,
+input[type='text'],
+input[type='number'] {
+  background: linear-gradient(#0d0d0e, #232325);
+  color: var(--kiwi-print);
+  border: 1px solid #000;
+  border-radius: var(--radius);
+  padding: 4px 8px;
+  box-shadow:
+    inset 0 2px 4px rgb(0 0 0 / 0.7),
+    0 1px 0 rgb(255 255 255 / 0.12);
+}
+
+h2,
+h3 {
+  margin: 0;
+  font-weight: 700;
+}
+
+/* The Jupiter overlay: the same controls on a black panel with orange section strips */
+.is-jupiter {
+  --kiwi-panel: #19191b;
+  --kiwi-panel-hi: #252528;
+  --kiwi-panel-lo: #101012;
+  --kiwi-lip: #161618;
+  --kiwi-red: #e3282f;
+  --kiwi-red-lo: #b5151c;
+  --kiwi-blue-stripe: #12b4d8;
+  --kiwi-btn-orange: #ff9a0a;
+  --kiwi-btn-orange-lo: #c86a00;
+  --kiwi-btn-white: #e6cf98;
+  --kiwi-btn-white-lo: #b0975f;
+  --kiwi-btn-blue: #48c2f7;
+  --kiwi-btn-blue-lo: #1c86bd;
+  --kiwi-led-on: #3d6bff;
+  --kiwi-led-off: #0c1c52;
+  --kiwi-led-green: #3d6bff;
+  --kiwi-led-green-off: #0c1c52;
+  --kiwi-seg-bg: #03040f;
+  --kiwi-seg-on: #4668ff;
+  --kiwi-seg-off: #0b1134;
+  --kiwi-seg-glow: #0a1038;
+  --kiwi-seg-halo: rgb(40 80 255 / 0.75);
+  --kiwi-lcd-glow: #0a1038;
+  --kiwi-lcd-halo: rgb(60 100 255 / 0.8);
+  /* Grain reads far stronger on black than on gray */
+  --kiwi-grain-veil: rgb(25 25 27 / 0.4);
+  --kiwi-tag-blue: #0eaed0;
+  --kiwi-tag-green: #079a50;
+  --kiwi-tag-red: #d9232b;
+  --kiwi-tag-teal: #9bd9cf;
+  --kiwi-tag-orange: #f4692c;
+
+  --kiwi-bar: #f4612a;
+  --kiwi-bar-hi: #ff7a3d;
+  --kiwi-bar-lo: #dd4c18;
+  --kiwi-pill-bg: #0d0c0d;
+  --kiwi-pill-pad: 7px;
+  --synth-band-line: linear-gradient(transparent 8.5px, #0d0c0d 8.5px 9.5px, transparent 9.5px);
+  --synth-page1-ink: #ff4a4a;
+  --synth-page2-ink: #4fd070;
+
+  --synth-strip-blue: #0f6fc0;
+  --synth-rule-right: var(--kiwi-blue-stripe);
+  --synth-rule-right-h: 4px;
+  --synth-table-rule: var(--kiwi-tag-orange);
+  --synth-poly: var(--kiwi-tag-blue);
+  --synth-plate-bg: #ecebe6;
+  --synth-plate-ink: #151517;
+
+  --synth-cheek: #151517;
+  --synth-lip-hi: rgb(255 255 255 / 0.2);
+  --synth-lip-mid: rgb(255 255 255 / 0.05);
+  --knob-face:
+    radial-gradient(circle at 42% 34%, #36373a 0%, #222326 42%, #19191b 62%, transparent 63%),
+    radial-gradient(circle at 50% 40%, #202023 60%, #09090a 100%);
+  --bender-slot: linear-gradient(180deg, #02030c, #0a1038 60%, #04040a);
+  --bender-glass-shine: #b9ceff;
+  --bender-glass-hi: #2b52ee;
+  --bender-glass: #0f24ae;
+  --bender-glass-deep: #060d52;
+  --bender-glass-shade: #01020c;
+  --bat-well: linear-gradient(180deg, #000, #131315 50%, #050506);
+  --bat-collar:
+    radial-gradient(circle, #050506 0 30%, transparent 32%),
+    conic-gradient(from 20deg, #8d9096, #2b2c30, #b9bcc2, #3a3b40, #74767c, #222326, #8d9096);
+  --bat-shaft: linear-gradient(90deg, #35373b, #e8eaee 34%, #9a9da4 58%, #3b3d42);
+  --bat-tip: radial-gradient(circle at 38% 30%, #fff 0 9%, #e3e5e9 24%, #9ea1a8 52%, #55585e 76%, #c9ccd2 100%);
+  --bat-shade: rgb(0 0 0 / 0.65);
+}
+
+/* Old black plastic fades toward a dusty brown-gray, and dirt shows pale on it */
+.is-jupiter.is-aged {
+  --kiwi-panel: #252320;
+  --kiwi-panel-lo: #191715;
+  --kiwi-lip: #211f1d;
+  --kiwi-grain-veil: rgb(37 35 32 / 0.25);
+  --kiwi-btn-white: #d9bd7e;
+  --kiwi-btn-blue: #55acc4;
+  --kiwi-bar: #d9682f;
+  --kiwi-bar-hi: #e07a40;
+  --kiwi-bar-lo: #bd5220;
+  --synth-strip-blue: #236a9c;
+  --synth-plate-bg: #ddd5bd;
+  --synth-cheek: #1b1a18;
+  --wear-grime: #8d7c5c;
+  --wear-coffee: #a98552;
+  --wear-coffee-edge: #c3a375;
+}

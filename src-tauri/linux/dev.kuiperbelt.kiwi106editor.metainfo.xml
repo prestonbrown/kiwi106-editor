@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<component type="desktop-application">
+  <id>dev.kuiperbelt.kiwi106editor</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+
+  <name>Kiwi-106 Editor</name>
+  <summary>Patch editor and librarian for the Kiwi-106</summary>
+
+  <developer id="dev.kuiperbelt">
+    <name>Preston Brown</name>
+  </developer>
+
+  <description>
+    <p>
+      Edit, store and back up sounds on a Juno-106 fitted with the Kiwitechnics Kiwi-106 upgrade.
+      Unofficial: not affiliated with Kiwitechnics or Roland.
+    </p>
+    <ul>
+      <li>Every patch setting changes the synth as you move it</li>
+      <li>Patch library with .syx import and export, and full backup and restore</li>
+      <li>Opens Juno-106 patch files</li>
+      <li>Diagnostics with a scope and a voice test</li>
+      <li>A demo mode that needs no synth</li>
+    </ul>
+  </description>
+
+  <screenshots>
+    <screenshot type="default">
+      <caption>The Modern view</caption>
+      <image>https://raw.githubusercontent.com/prestonbrown/kiwi106-editor/main/docs/images/modern.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The front panel view</caption>
+      <image>https://raw.githubusercontent.com/prestonbrown/kiwi106-editor/main/docs/images/panel.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The patch library</caption>
+      <image>https://raw.githubusercontent.com/prestonbrown/kiwi106-editor/main/docs/images/library.png</image>
+    </screenshot>
+  </screenshots>
+
+  <launchable type="desktop-id">kiwi106-editor.desktop</launchable>
+
+  <url type="homepage">https://github.com/prestonbrown/kiwi106-editor</url>
+  <url type="bugtracker">https://github.com/prestonbrown/kiwi106-editor/issues</url>
+
+  <categories>
+    <category>AudioVideo</category>
+    <category>Audio</category>
+    <category>Midi</category>
+    <category>Music</category>
+  </categories>
+
+  <content_rating type="oars-1.1"/>
+
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+    <control>touch</control>
+  </supports>
+
+  <provides>
+    <binary>kiwi106-editor</binary>
+  </provides>
+
+  <releases>
+    <release version="0.1.0~beta.1" date="2026-12-26" type="development">
+      <description>
+        <p>First public beta.</p>
+      </description>
+    </release>
+  </releases>
+</component>

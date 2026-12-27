@@ -1,0 +1,39 @@
+name: Bug report
+description: Something does not work
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead. Leave out anything private.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Kiwi-106 firmware version
+      description: The editor shows it next to the connection status, for example v2.04.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Operating system and version
+      placeholder: Windows 11 24H2, macOS 15.2, Ubuntu 24.04
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: MIDI interface
+      placeholder: Make and model
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Editor version and download
+      placeholder: 0.1.0-beta.1, AppImage (or the browser and its version)
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: MIDI log
+      description: The lines from the MIDI log tab around the problem, if it involves the synth.
+      render: text
