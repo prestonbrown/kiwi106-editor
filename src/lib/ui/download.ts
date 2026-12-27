@@ -1,3 +1,5 @@
+import { inPlugin } from '../midi/ports';
+
 const REVOKE_AFTER_MS = 60_000;
 
 /** Hands a file to the browser to save. The browser never says whether it did. */
@@ -11,8 +13,13 @@ export function download(bytes: Uint8Array, name: string): void {
   setTimeout(() => URL.revokeObjectURL(url), REVOKE_AFTER_MS);
 }
 
-/** Saves a file and says so. The desktop app names the full path, and only once the file is on disk. */
+/** Saves a file and says so. The desktop app and the plugin name the full path, and only once the file is on disk. */
 export async function saveFile(bytes: Uint8Array, name: string): Promise<string> {
+  if (inPlugin()) {
+    const { saveInPlugin } = await import('../midi/plugin');
+    const path = await saveInPlugin(bytes, name);
+    return path ? `Saved: ${path}` : 'Not saved: canceled';
+  }
   if (!('isTauri' in globalThis)) {
     download(bytes, name);
     return `Sent to your downloads: ${name}`;

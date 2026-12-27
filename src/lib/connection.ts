@@ -59,6 +59,7 @@ export const PROBLEMS = {
   refused: "MIDI access was refused. Allow MIDI for this page in the browser's site settings, then reload.",
   noPorts: 'No MIDI ports found. Plug in your MIDI interface, then press Connect.',
   noAnswer: 'The synth did not answer. Check both MIDI cables, its MIDI channel and device ID, and that SysEx is on.',
+  synthShared: 'Another copy of the plugin plays this synth too. The synth keeps only the sound it was sent last.',
 };
 
 /** True in a browser that has no Web MIDI; the desktop app has its own. */

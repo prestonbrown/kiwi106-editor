@@ -4,6 +4,10 @@ This project follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+- The editor as a VST3 and AU plugin: play the Kiwi-106 from a track, automate its settings, and keep the sound with the song.
+- The Modern view has a new look on all its pages, with lit keys, glowing faders and an LED display. The envelope and LFO drawings move as you play.
+- Fixed: "The synth did not answer" stayed on screen after starting the demo synth.
+
 ## [0.2.0-beta.1] - 2026-12-27
 
 - A Sequence page: draw sequences on a grid while they play, record steps from the keys, set levels for MIDI OUT, and store them in any slot.

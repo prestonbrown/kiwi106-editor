@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MidiPorts, PortInfo } from './midi/ports';
 import { SimTransport, VirtualKiwi } from './midi/simulator';
 import type { MessageListener, Transport } from './midi/transport';
+import { PATCH_PARAM_BY_ID } from './protocol/patch';
 
 const fake = vi.hoisted(() => {
   const stored = new Map<string, string>();
@@ -1315,5 +1316,112 @@ describe('a search that finds nothing', () => {
     expect(app.log.some((e) => e.dir === 'out')).toBe(true);
     expect(app.lastOut).toBeGreaterThan(-Infinity);
     expect(app.lastIn).toBe(-Infinity);
+  });
+
+  it('drops the message when the demo synth takes over', async () => {
+    const { app, PROBLEMS } = await searched((p) => (p.kiwi.handle = () => []));
+    expect(app.error).toBe(PROBLEMS.noAnswer);
+    await app.connectDemo();
+    expect([app.status, app.error]).toEqual(['connected', '']);
+  });
+});
+
+describe('in the plugin, which keeps the sound with the song', () => {
+  const cutoff = PATCH_PARAM_BY_ID.get('vcfCutoff')!;
+  const named = (name: string) => renamed(new VirtualKiwi().editBuffer, name);
+  const settled = () => new Promise((r) => setTimeout(r, 40));
+
+  /** What the plugin hears, in order: 'NAME read' or 'NAME chosen' for a sound, 'id=value' for a move, 'cmd' and its number for a message. */
+  async function hosted(held: Uint8Array | null = null) {
+    const t = await connected((p) => {
+      p.kiwi.editBuffer = named('ON SYNTH');
+      p.kiwi.patches[7] = named('STORED');
+      Object.assign(p, { heldSound: async () => held });
+    });
+    const told: string[] = [];
+    t.app.onShownSound((sound, read) => told.push(`${nameOf(sound)} ${read ? 'read' : 'chosen'}`));
+    t.app.onMove((id, value) => told.push(`${id}=${value}`));
+    t.app.client!.onTraffic((dir, bytes) => void (dir === 'out' && told.push(`cmd ${bytes[7]}`)));
+    return { ...t, told };
+  }
+
+  it('tells of a loaded patch once it is there', async () => {
+    const { app, told } = await hosted();
+    await app.loadPatch(7);
+    expect(told).toEqual(['cmd 5', 'STORED read']);
+  });
+
+  it('tells of an imported sound before sending it', async () => {
+    const { app, told } = await hosted();
+    await app.auditionPatch(named('IMPORT'));
+    expect(told.slice(0, 2)).toEqual(['IMPORT chosen', 'cmd 4']);
+  });
+
+  it('says nothing of a patch read for a job', async () => {
+    const { app, told } = await hosted();
+    await app.exclusive(async () => void (await app.client!.getPatch(7)));
+    expect(told).toEqual(['cmd 5']);
+  });
+
+  it("tells of a move, but not of a step's own value or the host's automation", async () => {
+    const { app, told } = await hosted();
+    app.followSettings({ vcfCutoff: 100 });
+    app.setStepValues(new Map([['vcfCutoff', 900]]));
+    await settled();
+    expect(told).toEqual(['cmd 14']);
+    app.setStepValues(new Map());
+    app.setPatchParam(cutoff, 200);
+    await settled();
+    expect(told.filter((x) => !x.startsWith('cmd'))).toEqual(['vcfCutoff=200']);
+  });
+
+  it("shows the song's sound on connecting, without reading or sending one", async () => {
+    const { app, ports } = await hosted(named('SONG'));
+    expect(nameOf(app.editBuffer)).toBe('SONG');
+    expect(nameOf(ports.kiwi.editBuffer)).toBe('ON SYNTH');
+    expect(app.log.filter((e) => e.dir === 'out' && e.text.startsWith('f0 00 21 16 60 03 00 03'))).toEqual([]);
+  });
+
+  it("shows the song's sound although the synth's settings did not arrive", async () => {
+    const { app } = await connected((p) => {
+      const handle = p.kiwi.handle.bind(p.kiwi);
+      p.kiwi.handle = (bytes, ...rest) => (bytes[7] === 1 ? [] : handle(bytes, ...rest));
+      Object.assign(p, { heldSound: async () => named('SONG') });
+    });
+    expect(nameOf(app.editBuffer)).toBe('SONG');
+  });
+
+  it('shows a sound the host brings, and drops the one it had asked for', async () => {
+    const { app, told } = await hosted();
+    const loading = app.loadPatch(7);
+    app.takeHostSound(named('SONG'));
+    await loading;
+    await settled();
+    expect(nameOf(app.editBuffer)).toBe('SONG');
+    expect(told).toEqual(['cmd 5']);
+  });
+
+  it('keeps the demo synth and the song apart', async () => {
+    const { app, told } = await hosted();
+    await app.connectDemo();
+    app.setPatchParam(cutoff, 5);
+    app.takeHostSound(named('SONG'));
+    expect(nameOf(app.editBuffer)).not.toBe('SONG');
+    expect(told).toEqual([]);
+  });
+
+  it('looks at its own ports first, and at every port once Any is picked', async () => {
+    const { app, ports } = await connected((p) => {
+      p.outputs.unshift({ id: '14:0', name: 'Through' });
+      Object.assign(p, { inUse: async () => ({ input: 'Interface', output: 'Interface' }) });
+    });
+    expect(ports.opened).toHaveLength(1);
+    app.outputId = '';
+    app.inputId = '';
+    const tried: string[] = [];
+    const open = ports.open.bind(ports);
+    ports.open = (i, o, e) => (tried.push(o), open(i, o, e));
+    await app.connect();
+    expect(tried[0]).toBe('14:0');
   });
 });

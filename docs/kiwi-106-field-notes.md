@@ -23,6 +23,10 @@ Messages are `F0 00 21 16 60 03 <device id> <command> <data> F7`.
 - **A reply can be whole and still wrong.** Once in about 3,500 stored patches read, a dump of the right length held six
   wrong values; reading the slot again gave the right ones. There is no checksum, so for anything that matters read
   twice and compare.
+- With the arpeggiator running, the synth puts its note messages inside its own SysEx replies. Take them out before reading one.
+- Notes sent just before a whole patch can cost the synth bytes of it. Read the patch back when it matters.
+- Replies that all stop after `F0 00 21` come from a stuck USB MIDI interface or synth. Unplugging the interface's USB
+  cable cleared it each time. Seen with one interface (USB ID 552d:4348).
 
 ### Edit buffers and the patch's slot numbers
 

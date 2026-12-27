@@ -1,6 +1,7 @@
 <script lang="ts">
   import { guardClose } from './lib/close';
   import { crash } from './lib/crash.svelte';
+  import { inPlugin } from './lib/midi/ports';
   import { app } from './lib/state.svelte';
   import About from './lib/ui/About.svelte';
   import CrashNotice from './lib/ui/CrashNotice.svelte';
@@ -21,10 +22,18 @@
   const TOOLS = ['Diagnostics', 'MIDI log'] as const;
   const TABS = [...PAGES, ...TOOLS];
   type Tab = (typeof TABS)[number];
+  /** The pages the Modern view draws in its own materials, besides Patch. */
+  const DRESSED: readonly Tab[] = ['Sequence', 'Library', 'Global'];
   let tab = $state<Tab>((new URLSearchParams(location.search).get('tab') as Tab) ?? 'Patch');
 
   const query = new URLSearchParams(location.search);
   if (query.has('demo')) void openDemo(query.get('sound'));
+
+  if (inPlugin()) {
+    void import('./lib/midi/plugin')
+      .then(({ joinPlugin }) => (joinPlugin(app), app.connect()))
+      .catch((e) => app.fail(e));
+  }
 
   let closeHeld = $state.raw<((held: boolean) => void) | null>(null);
   if ('isTauri' in globalThis) {
@@ -55,7 +64,7 @@
   </nav>
 {/if}
 
-<main class={['app-main', { 'is-modern': layout.view === 'modern', 'is-page': tab !== 'Patch' }]}>
+<main class={['app-main', { 'is-modern': layout.view === 'modern', 'is-page': tab !== 'Patch', 'mv-page': layout.view === 'modern' && DRESSED.includes(tab) }]}>
   <svelte:boundary onerror={(e) => crash.report(e)}>
     {#if tab === 'Patch'}
       <!-- With no synth the controls change nothing that lasts: connecting reads the synth's sound afresh. -->

@@ -1,4 +1,5 @@
 <script lang="ts" generics="T extends string">
+  import { PROBLEMS } from '../../connection';
   import { app } from '../../state.svelte';
   import ConnectBar from '../ConnectBar.svelte';
   import { about } from '../aboutState.svelte';
@@ -80,5 +81,6 @@
 </header>
 <div class="mv-alerts">
   {#if app.error}<p class="mv-error" role="alert">{app.error}</p>{/if}
+  {#if app.synthShared}<p class="mv-error" role="status">{PROBLEMS.synthShared}</p>{/if}
   <KeptNotice />
 </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { PROBLEMS } from '../connection';
   import { app } from '../state.svelte';
   import { about } from './aboutState.svelte';
   import ClockMenu from './ClockMenu.svelte';
@@ -31,6 +32,7 @@
   {#if !menu}<button onclick={() => (about.open = true)}>About</button>{/if}
 
   {#if app.error}<span class="connect-bar-error">{app.error}</span>{/if}
+  {#if app.synthShared}<span class="connect-bar-error">{PROBLEMS.synthShared}</span>{/if}
   {#if !menu}<KeptNotice />{/if}
 </div>
 

@@ -28,6 +28,11 @@ development package (`libasound2-dev`).
 Debug builds, and builds with `--features test-hooks`, read `KIWI106_PORT_PREFIX`, which hides every port whose
 name does not start with it. Set it when testing with a real instrument connected.
 
+## Plugin
+
+The same editor as a VST3, and an AU on a Mac, in `plugin/`. It needs CMake, Ninja and a C++20 compiler. It is a trial and
+no release contains it. Building, installing, testing and known problems: [plugin/README.md](../plugin/README.md).
+
 ## Third-party notices
 
 After a dependency change, run `scripts/gen-third-party.py > THIRD-PARTY-LICENSES.md`. CI fails when it is stale.

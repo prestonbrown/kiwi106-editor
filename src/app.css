@@ -212,6 +212,44 @@
   --mv-orange: var(--kiwi-btn-orange);
 }
 
+/* The modern view's depth: light on top edges, shade under them, and the faces of panel, keys, caps and glass */
+:root {
+  --mv-lift: rgb(255 255 255 / 0.08);
+  --mv-edge: rgb(255 255 255 / 0.16);
+  --mv-shine: rgb(255 255 255 / 0.5);
+  --mv-drop: rgb(0 0 0 / 0.5);
+  --mv-page: linear-gradient(#17181b, #0e0f11);
+  --mv-plate-face: linear-gradient(180deg, #434650, #383a43);
+  --mv-main-face: linear-gradient(180deg, #3a3c45, #2f3139);
+  --mv-play-face: linear-gradient(180deg, #3c3e48, #33353d);
+  --mv-key-face: linear-gradient(180deg, #2c2d32, #232429);
+  --mv-key-face-hover: linear-gradient(180deg, #41444d, #303239);
+  --mv-glass: linear-gradient(180deg, #0b0c0e, #131417);
+  --mv-cap-face: linear-gradient(180deg, #3a3c43, #0d0d0f 55%, #1b1c20);
+  --mv-key-shadow: inset 0 1px 0 var(--mv-lift), 0 1px 2px var(--mv-drop);
+  --mv-slot-shadow: inset 0 1px 3px var(--mv-drop), 0 0 0 1px var(--mv-drop), 0 1px 0 1px var(--mv-lift);
+  --mv-glass-shadow: inset 0 2px 8px var(--mv-drop), 0 0 0 1px var(--mv-drop), 0 1px 0 1px var(--mv-lift);
+  --mv-cap-shadow: inset 0 1px 0 var(--mv-edge), 0 0 0 1px var(--mv-drop), 0 3px 6px var(--mv-drop);
+  --mv-display-face: linear-gradient(180deg, #0a0101, #160303);
+  --mv-seg-on: #ff5042;
+}
+
+/* Black panel and blue display of the Jupiter overlay */
+.is-jupiter {
+  --mv-plate-face: linear-gradient(180deg, #18181a, #111113);
+  --mv-main-face: linear-gradient(180deg, #151517, #0d0d0f);
+  --mv-play-face: linear-gradient(180deg, #18181a, #111113);
+  --mv-display-face: linear-gradient(180deg, #02030c, #070b2a);
+  --mv-seg-on: #94a8ff;
+}
+
+/* The dot matrix of an LED display, in the color of its segments */
+.mv-display,
+.mv-page .seven-seg,
+.mv-page .seq-led {
+  --mv-dots: radial-gradient(circle, color-mix(in srgb, var(--mv-seg-on) 13%, transparent) 0.8px, transparent 1px) 0 0 / 3px 3px;
+}
+
 /* Slots, drawings and caps need to stand out from a panel that is itself black. */
 .is-jupiter {
   --mv-well: #050506;

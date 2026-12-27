@@ -23,6 +23,10 @@ export interface MidiPorts {
   open(inputId: string, outputId: string, onError: (e: Error) => void): Promise<Transport>;
   /** Listens to one input until the returned function is called. */
   listen(inputId: string, listener: MessageListener, onError: (e: Error) => void): () => void;
+  /** In the plugin: the names of the pair it is on already, which is looked at before any other. */
+  inUse?(): Promise<{ input: string; output: string } | null>;
+  /** In the plugin: the sound it keeps with the song, or null when it has none yet. */
+  heldSound?(): Promise<Uint8Array | null>;
 }
 
 /**
@@ -53,12 +57,16 @@ export function follow({ id, away }: Choice, before: PortInfo[], after: PortInfo
   return back ? { id: back.id, away: '' } : { id: '', away };
 }
 
+/** The page runs in the plugin's window (plugin/). */
+export const inPlugin = (): boolean => '__JUCE__' in globalThis;
+
 /** The app's webview marks itself; only then is any Tauri code loaded. */
 export async function openMidiPorts(): Promise<MidiPorts> {
   if ('isTauri' in globalThis) {
     const [{ NativeMidiPorts }, { tauriBackend }] = await Promise.all([import('./native'), import('./tauri')]);
     return NativeMidiPorts.create(tauriBackend);
   }
+  if (inPlugin()) return (await import('./plugin')).pluginPorts();
   if (!('requestMIDIAccess' in navigator)) {
     throw new Error('This browser has no Web MIDI. Use Chrome, Edge or Firefox.');
   }

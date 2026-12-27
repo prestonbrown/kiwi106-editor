@@ -1,6 +1,6 @@
 <script lang="ts">
   import { max, val } from '../patchValues.svelte';
-  import { resonantLowPass } from './filterCurve';
+  import { filterCurve } from './filterCurve';
   import { dragBy } from '../steps';
   import { newGesture } from './history';
   import { session } from './session.svelte';
@@ -8,22 +8,12 @@
   // The filter's shape. Drag sideways for cutoff, up for resonance.
   let w = $state(200);
   let h = $state(60);
-  /** Octaves across the drawing, and its level range in dB. Drawing choices, not measurements. */
-  const OCTAVES = 10;
-  const TOP_DB = 24;
-  const FLOOR_DB = -36;
-  const POINTS = 96;
 
   const cutoff = $derived(val('vcfCutoff') / max('vcfCutoff'));
   const resonance = $derived(val('vcfResonance') / max('vcfResonance'));
-  const line = $derived.by(() => {
-    const ys = Array.from({ length: POINTS + 1 }, (_, i) => {
-      const db = resonantLowPass(2 ** ((i / POINTS - cutoff) * OCTAVES), resonance);
-      const y = ((TOP_DB - Math.max(FLOOR_DB, Math.min(TOP_DB, db))) / (TOP_DB - FLOOR_DB)) * h;
-      return `${((i / POINTS) * w).toFixed(1)} ${y.toFixed(1)}`;
-    });
-    return `M${ys.join(' L')}`;
-  });
+  const curve = $derived(filterCurve(cutoff, resonance, w, h));
+  const line = $derived(`M${curve.map((q) => `${q.x.toFixed(1)} ${q.y.toFixed(1)}`).join(' L')}`);
+  const top = $derived(curve.reduce((a, q) => (q.y < a.y ? q : a)));
 
   let dragging = $state(false);
   let drag = 0;
@@ -64,7 +54,14 @@
 <div class="mv-graph mv-graph-filter" title="Drag: sideways for cutoff, up for resonance" bind:clientWidth={w} bind:clientHeight={h}>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <svg class={['mv-graph-plot', { 'is-dragging': dragging }]} aria-hidden="true" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
+    <defs>
+      <linearGradient id="mv-fill-filter" x2="0" y2="1"><stop class="mv-fill-top" offset="0" /><stop class="mv-fill-end" offset="1" /></linearGradient>
+      <radialGradient id="mv-bloom-filter"><stop class="mv-bloom-core" offset="0" /><stop class="mv-bloom-mid" offset="0.45" /><stop class="mv-bloom-edge" offset="1" /></radialGradient>
+    </defs>
+    <path class="mv-graph-scale" d={[0.2, 0.4, 0.6, 0.8].map((q) => `M${q * w} 0V${h}M0 ${q * h}H${w}`).join('')} />
+    <circle class="mv-graph-bloom" cx={top.x} cy={top.y} r={h * 0.7} opacity={resonance} />
     <path class="mv-graph-area" d="{line} L{w} {h} L0 {h} Z" />
+    <path class="mv-graph-halo" d={line} /><path class="mv-graph-halo mv-graph-halo-near" d={line} /><path class="mv-graph-halo mv-graph-halo-line" d={line} />
     <path class="mv-graph-line" d={line} />
     <path class="mv-graph-mark" d="M{cutoff * w} 0 V{h}" />
   </svg>
