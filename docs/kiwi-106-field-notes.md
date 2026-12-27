@@ -28,8 +28,13 @@ Messages are `F0 00 21 16 60 03 <device id> <command> <data> F7`.
 
 The pattern and sequence edit buffers **do not follow** the slot the patch names. Changing the slot with a single setting,
 or loading a whole patch that names another slot (or none), leaves both edit buffers as they were. So the name in an edit
-buffer says nothing about the chosen slot. Measured with the sequencer stopped. *Unsure*: not tried with the sequencer or
-pattern running, or after recalling a stored patch.
+buffer says nothing about the chosen slot. The same holds while a sequence plays, and what plays is always the edit
+buffer, whichever slot the patch names. Recalling a stored patch that names no slot leaves them alone too. *Unsure*: not
+tried with a stored patch that names one.
+
+The second of the two bytes before a patch edit buffer's data is the patch last called up: bank in the high nibble, number
+in the low one, both from 0 (`$54` is bank 6, patch 5). It does not tell the group, and the synth ignores what is written
+there. Leave it out when comparing two dumps.
 
 ### Settings that need a whole patch
 
@@ -71,26 +76,46 @@ It runs about 0.3% slow at the settings in the middle.
 - The dump's length byte (after the null byte and the 20-byte name) counts from zero: 76 steps is 75. One too many
   adds a silent step to every loop.
 - Each step is 13 bytes: six notes, a tie byte, six levels.
+- **A rest is note 0 with the tie bit set** (first voice: note 0, tie byte `$20`). The note before it ends at that step,
+  and all-zero steps after it stay silent. An all-zero step on its own is not a rest: the note before it sounds on until
+  the next note. Note 127 also works as a rest. A note with level 0 still sounds. It works the same in all six places, and
+  every empty place can be written this way without extra messages.
+- **The level stored with a note does not change the Kiwi's own sound.** Level 1 and level 127 are equally loud and
+  bright, with velocity to filter or volume at 3. The level goes out on MIDI OUT as the note's velocity.
 - **It can follow a key.** With auto-transpose on, key-down play off and transpose reset off, tapping a key moves the
   whole sequence by that key minus C4 and it keeps its place. With key-down play on, each press restarts it.
 - A transpose loaded with the patch is not used until a key is tapped.
 - The tapped key sounds as well, over the sequence. With velocity to volume at 3, a tap at velocity 1 moves the sequence
   silently. Tap about 20 ms before the bar so the first note already plays in the new key.
 - Notes on MIDI OUT are the stored ones, not transposed.
+- **It can be edited while it plays.** One step sent with `$16` (step number, then the 13 bytes) is heard the next time
+  that step comes round. Twenty steps 50 ms apart, or a whole sequence sent with `$14`, leave the timing alone
+  (notes 125-148 ms apart at a 136 ms step). A new sequence takes over within about four steps and keeps its place.
+- The first data byte of `$16` is the step number, with no null byte before it.
+- **Settings can change per note from a computer.** The sequence stores notes, ties and levels only. Each step's note goes
+  out on MIDI as it plays, so a computer can send a setting (`$0e`) about 60 ms before the next step. Glide on two chosen
+  notes, a higher cutoff on steps 5-8 and a shorter ENV 2 decay on steps 5-8 all worked at a 273 ms step. At a 125 ms step,
+  four settings a step leave the timing alone (122-129 ms), and a cutoff change starts and ends on the right step.
+- A setting put back as soon as its note starts has no effect. Leave it until shortly before the next note.
+- Tied steps send no note on MIDI OUT. A tie to a different note changes the pitch. Ties do not limit the glide: with the
+  rate above zero every note glides.
 - Every step moves on to the next voice, whichever of the six note slots it is in.
 
 ## Pattern
 
 - The pattern runs on the arp's clock with the arp switched off.
 - Pattern level at 4095 with the VCA as target closes the sound completely on steps that are off.
+- With the VCF as target, the pattern lowers the cutoff by a limited amount. At level 4095, a cutoff of 1200 or 1500 chops
+  clearly (about 20 dB above 1.2 kHz), 1800 about 10 dB, and 2750 not at all.
 - Level, target and clock are global settings: a patch does not carry them.
 
 ## Portamento
 
 - The on/off switch (`$56`) does nothing over MIDI. The synth glides whenever the rate is above zero.
-- Rate 0 is off. Around 400 is the slowest glide (about 0.2 s for an octave), and higher values are faster:
-  700 and 1100 are quicker, 3300 and up can't be heard. Values from 10 to 200 are faster than 400, too:
-  a steady 77 ms per octave. Values from 1 to 5 are instant.
+- Rate 0 is off. Higher values glide more slowly. Time for an octave: 0.06 s at 150, 0.09 s at 300, 0.17 s at 500,
+  0.3 s at 900, 0.8 s at 1500, about 2 s at 2300. At 3200 and up it takes many seconds, so in normal playing the pitch
+  hardly moves. The speed is steady in semitones a second, so a small step takes less time than an octave.
+- To measure it, wait until the glide before has finished. A slow glide that never got away sounds like no glide.
 - For a faster slide, use the pitch envelope: see *Sound design notes*.
 
 ## LFOs
