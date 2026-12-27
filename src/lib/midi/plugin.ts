@@ -54,7 +54,7 @@ class PluginTransport implements Transport {
 
   send(bytes: Uint8Array): void {
     backend().emitEvent('kiwiSend', Array.from(bytes));
-    this.pacer.sent(bytes.length);
+    this.pacer.sent(bytes);
   }
 
   drain(): Promise<void> {

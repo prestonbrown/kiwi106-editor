@@ -7,6 +7,9 @@ constexpr uint8_t kiwi[] { 0x00, 0x21, 0x16, 0x60, 0x03 };
 constexpr int headerSize = 7; // the five above, device ID, command
 constexpr int requestEditBuffer = 0x03, editBuffer = 0x04, requestPatch = 0x05, setting = 0x0e;
 constexpr double msPerByte = 10.0 / 31.25;
+/** Settings back to back at the cable's full rate lose bytes on the way to the synth, which then plays the rest as notes.
+    Measured with a Kiwi-106 on a low-cost USB cable: pauses up to 0.8 ms lose some, 1.5 ms and more none. */
+constexpr double pauseAfterSysEx = 4;
 /** How much may be waiting in the cable when another setting is sent: what a note may have to wait. */
 constexpr double cableAhead = 1.5;
 /** Notes may queue this far. Low-cost USB MIDI cables lose bytes when more than a little is waiting in them. */
@@ -25,8 +28,8 @@ constexpr int inquiryAnswerSize = 16;
 constexpr double settleMs = 15;
 /** Playing that never pauses holds a whole sound back no longer than this. */
 constexpr double longestHold = 250;
-/** Notes sent while the synth is answering can cut its answer short, and leave a USB MIDI interface cutting every later one
-    until it is unplugged. So the engine asks for a sound only when none has played for this long. */
+/** The synth's arpeggiator puts its notes into the middle of its answers, which can leave a USB MIDI interface cutting
+    every later one until it is unplugged. So the engine asks for a sound only when none has played for this long. */
 constexpr double quietMs = 1000;
 constexpr int mostFailures = 20;
 /** After this many whole sounds with no answer, there is no way back from the synth, or a broken one, and asking stops. */
@@ -476,7 +479,7 @@ void Engine::send (const juce::MidiMessage& m)
 {
     if (! output) return;
     output->sendMessageNow (m);
-    busyUntil = juce::jmax (now(), busyUntil) + m.getRawDataSize() * msPerByte;
+    busyUntil = juce::jmax (now(), busyUntil) + m.getRawDataSize() * msPerByte + (m.isSysEx() ? pauseAfterSysEx : 0);
 }
 
 void Engine::sendTrack (const juce::MidiMessage& m)

@@ -27,13 +27,18 @@ export interface PortPair {
 /** Bytes per second on a 5-pin DIN MIDI cable: 31250 baud, 10 bits per byte. */
 export const DIN_BYTES_PER_SECOND = 3125;
 
+/** SysEx back to back at the cable's full rate loses bytes on the way to the synth, which plays the rest as notes.
+    See docs/kiwi-106-field-notes.md. */
+export const PAUSE_AFTER_SYSEX_MS = 4;
+
 /** Tracks when the cable finishes, so long transfers can be paced: no MIDI API has flow control. */
 export class DinPacer {
   private busyUntil = 0;
 
-  /** Call once `bytes` bytes have been handed to the port. */
-  sent(bytes: number): void {
-    this.busyUntil = Math.max(performance.now(), this.busyUntil) + (bytes / DIN_BYTES_PER_SECOND) * 1000;
+  /** Call once the bytes have been handed to the port. */
+  sent(bytes: ArrayLike<number>): void {
+    const pause = bytes[0] === 0xf0 ? PAUSE_AFTER_SYSEX_MS : 0;
+    this.busyUntil = Math.max(performance.now(), this.busyUntil) + (bytes.length / DIN_BYTES_PER_SECOND) * 1000 + pause;
   }
 
   async drain(): Promise<void> {
@@ -58,7 +63,7 @@ export class WebMidiTransport implements Transport {
 
   send(bytes: Uint8Array): void {
     this.ports.output.send(bytes);
-    this.pacer.sent(bytes.length);
+    this.pacer.sent(bytes);
   }
 
   drain(): Promise<void> {

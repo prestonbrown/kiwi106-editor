@@ -4,7 +4,7 @@
 // output). "busy" plays chords while whole sounds are sent, and saves what the synth should then hold; "read"
 // saves what it does hold, so the two files must match. "notes" is the sweep's notes with nothing moving.
 //   TrialHost <plugin.vst3> wire|sweep|notes|busy|read|recall-save|recall-load|window <file or seconds>
-//   "wire" needs a song after the seconds: with no synth to ask, the plugin sends no settings until it has a sound.
+//   "wire" needs a song after the seconds, and "busy" can have one after its file: with no synth to ask, the plugin sends no settings until it has a sound.
 //   A third word, "notes", has "window" play chords in place of moving the cutoff.
 #include <juce_audio_devices/juce_audio_devices.h>
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -105,7 +105,7 @@ int main (int argc, char** argv)
     const auto show = [&] (const char* when) { std::cout << when << ": cutoff " << cutoff->getCurrentValueAsText() << ", resonance " << find (*p, "VCF Resonance")->getCurrentValueAsText() << std::endl; };
 
     Moves moves;
-    if (what == "wire" && argc > 4)
+    if ((what == "wire" || what == "busy") && argc > 4)
     {
         MemoryBlock song;
         File (argv[4]).loadFileAsData (song);

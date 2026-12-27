@@ -56,7 +56,7 @@ function cable() {
   const pacer = new DinPacer();
   const send = t.send.bind(t);
   t.send = (b) => {
-    pacer.sent(b.length);
+    pacer.sent(b);
     send(b);
   };
   t.drain = () => pacer.drain();

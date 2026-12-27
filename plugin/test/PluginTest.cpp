@@ -364,6 +364,26 @@ static void noQuestionsDuringNotes()
     expect (saved (*p) == desk.synth.look().working, "the synth holds the song's sound");
 }
 
+static void pauseBetweenSettings()
+{
+    Desk desk;
+    auto p = makePlugin();
+    expect (isReady (*p), "the plugin takes the synth's sound");
+    const auto settings = [&] { return desk.synth.look().count (14); };
+    const int before = settings();
+    const double start = Time::getMillisecondCounterHiRes();
+    for (int i = 0; Time::getMillisecondCounterHiRes() - start < 1000; ++i)
+    {
+        automate (*p, "vcfResonance", (float) (i % 100) / 100);
+        automate (*p, "vcfCutoff", (float) (i % 90) / 90);
+        pump (2);
+    }
+    // Each takes 3.84 ms on the cable, and must be followed by at least 1.5 ms of nothing.
+    const double most = (Time::getMillisecondCounterHiRes() - start) / (3.84 + 1.5);
+    const int sent = settings() - before;
+    expect (sent > 60 && sent < most, String (sent) + " settings sent, at most " + String (most, 0) + " leave the synth its pauses");
+}
+
 static void damagedSong()
 {
     Desk desk;
@@ -791,6 +811,7 @@ static const Case cases[] {
     { "song-before-the-window-reads", songBeforeTheWindowReads },
     { "song-reaches-the-window", songReachesTheWindow },
     { "no-questions-during-notes", noQuestionsDuringNotes },
+    { "pause-between-settings", pauseBetweenSettings },
     { "damaged-song", damagedSong },
     { "two-copies", twoCopies },
     { "other-device-id", otherDeviceId },

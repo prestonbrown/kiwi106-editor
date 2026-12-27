@@ -158,6 +158,16 @@ describe('native ports', () => {
     expect(performance.now() - start).toBeGreaterThanOrEqual(99);
   });
 
+  it('leaves a pause after each SysEx message', async () => {
+    const { transport } = await setup();
+    const start = performance.now();
+    for (let i = 0; i < 20; i++) {
+      transport.send(Uint8Array.of(0xf0, 0, 0xf7));
+      await transport.drain();
+    }
+    expect(performance.now() - start).toBeGreaterThanOrEqual(20 * 1.5);
+  });
+
   it('reports a failed send and fails the drain, once', async () => {
     const { backend, transport, errors } = await setup();
     backend.fail.set('midi_send', 'unplugged');

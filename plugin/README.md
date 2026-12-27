@@ -40,7 +40,7 @@ JUCE is used under the AGPLv3, which may be combined with this project's GPL.
   during a move are ignored.
 - The window shows the plugin's sound when it opens, and a sound the host opens later. The Manual key reads the synth's.
 - After a whole sound the engine reads it back, and sends it again when it differs. It waits with that until no note has
-  played for a second, because notes sent during an answer can cut the answer short. With no answer twice in a row it
+  played for a second, because arpeggiator notes in the middle of an answer can cut it short. With no answer twice in a row it
   stops asking and only sends. With two copies on one synth it does not check.
 - With no sound known, only the track's notes, bends and controllers go out.
 
@@ -117,10 +117,10 @@ Timing on Linux, blocks of 256 at 48 kHz, cutoff moved in every block with eight
 
 ## Known problems
 
-- **Do not read from the synth while the track plays.** Notes sent during an answer can cut it short. After that, one USB
-  MIDI interface (552d:4348) cut every reply to three bytes (`F0 00 21`) until it was unplugged; others have not been tried.
-  Playing still works then, but the window cannot connect. The plugin asks for nothing by itself during notes. Opening the
-  window, Connect, Manual, and reading or backing up the library do.
+- **Do not read from the synth while the track plays.** The synth's arpeggiator puts its notes into the middle of its
+  answers. After that, one USB MIDI interface (552d:4348) cut every reply to three bytes (`F0 00 21`) until it was
+  unplugged; others have not been tried. Playing still works then, but the window cannot connect. The plugin asks for
+  nothing by itself during notes. Opening the window, Connect, Manual, and reading or backing up the library do.
 - **No settings are sent until the sound is known**, from the synth or from a song. Several settings share a byte, so one
   cannot be sent without the rest. With only the cable to the synth connected, a new song plays notes and nothing else.
 - Choosing ports needs both cables, as a Kiwi-106 has to answer. After that the one to the synth is enough for notes and songs.
