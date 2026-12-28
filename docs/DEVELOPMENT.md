@@ -60,7 +60,7 @@ The Pages workflow publishes `main` to GitHub Pages. The repository's Pages sour
    - the plugin: `kiwi106-editor-plugin_<version>_amd64.tar.gz` (Linux), `Kiwi-106.Editor.Plugin_<version>_x64.zip`
      (Windows) and `Kiwi-106.Editor.Plugin_<version>_universal.zip` (Mac)
 
-   Start one of the editors, and open one of the plugins in a music program.
+   Start one of the editors, and open one of the plugins in a DAW.
 6. Publish it: `gh release edit v<version> --draft=false`. Leave it marked as a prerelease while the project is in beta.
 
 New features raise the middle number (0.1 to 0.2). Fixes alone raise the beta number.

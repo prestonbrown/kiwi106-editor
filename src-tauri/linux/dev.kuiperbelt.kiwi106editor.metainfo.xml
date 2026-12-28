@@ -68,7 +68,7 @@
   <releases>
     <release version="0.3.0~beta.1" date="2026-12-27" type="development">
       <description>
-        <p>A new look for the Modern view, and the editor as a plugin for music programs, as a separate download.</p>
+        <p>A new look for the Modern view, and a VST3 plugin of the editor, as a separate download.</p>
       </description>
     </release>
     <release version="0.2.0~beta.1" date="2026-12-27" type="development">

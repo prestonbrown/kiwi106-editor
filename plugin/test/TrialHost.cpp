@@ -1,4 +1,4 @@
-// A small music program for testing the plugin against a real Kiwi-106: it plays notes, moves a setting as automation
+// A small DAW stand-in for testing the plugin against a real Kiwi-106: it plays notes, moves a setting as automation
 // does, and saves and opens the "song". See plugin/README.md.
 // "wire" is the sweep with this program listening in the synth's place (choose the port "Kiwi wire" as the plugin's
 // output). "busy" plays chords while whole sounds are sent, and saves what the synth should then hold; "read"

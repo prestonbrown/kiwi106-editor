@@ -96,7 +96,7 @@ def readme(version, notarized):
     elif sys.platform == "win32":
         title = "VST3 for Windows (x64)"
         install = [f'Copy the folder "{VST3}" to C:\\Program Files\\Common Files\\VST3']
-        notes = ["Not tested with a synth or a music program yet. It is not signed."]
+        notes = ["Not tested with a synth or a DAW yet. It is not signed."]
     else:
         title = "VST3 and AU for macOS (Apple silicon and Intel)"
         install = [f'Copy "{VST3}" to ~/Library/Audio/Plug-Ins/VST3',
@@ -106,10 +106,10 @@ def readme(version, notarized):
             "xattr -dr com.apple.quarantine <the copied file>"]
     return "\n".join([
         f"Kiwi-106 Editor plugin {version}, {title}",
-        "Unofficial. It controls a Kiwi-106 from a music program and makes no sound of its own.",
+        "Unofficial. It controls a Kiwi-106 from a DAW and makes no sound of its own.",
         "",
         *install,
-        "Then restart your music program.",
+        "Then restart your DAW.",
         "",
         "It needs a real Kiwi-106 with both MIDI cables connected.",
         *notes,

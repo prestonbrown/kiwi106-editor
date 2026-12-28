@@ -46,11 +46,7 @@ a:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 .home-row{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:28px 56px;align-items:center}
 .home-row p{margin-top:14px}
 .home-shot{border-radius:6px;box-shadow:0 10px 36px #0007}
-.home-blue{background:#0f5f86}
-.home-blue p{color:#e3f2fa}
 .home-low{background:var(--panel-low)}
-.home-three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 48px;margin-top:32px}
-.home-three p{margin-top:8px}
 .home-gets{margin:28px 0 0;padding:0;list-style:none;border-top:2px solid #ffffff40}
 .home-gets li{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,8fr);gap:4px 32px;padding:18px 0;border-bottom:1px solid #ffffff2e}
 .home-need{margin-top:14px}
@@ -59,7 +55,7 @@ a:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 .home-foot p{font-size:15px}
 .home-foot p+p{margin-top:10px}
 @media(max-width:560px){.home-top{flex-wrap:wrap}.home-top nav{width:100%;margin:-8px 0 0 -12px}}
-@media(max-width:820px){.home-lead,.home-row,.home-three,.home-gets li{grid-template-columns:minmax(0,1fr)}.home-synth div{aspect-ratio:1448/900}.home-synth img{width:200%;margin:-14.2% 0 0 -3.3%}}
+@media(max-width:820px){.home-lead,.home-row,.home-gets li{grid-template-columns:minmax(0,1fr)}.home-synth div{aspect-ratio:1448/900}.home-synth img{width:200%;margin:-14.2% 0 0 -3.3%}}
 @media(max-width:420px){.home-key{width:100%;justify-content:center}}
 </style>
 </head>
@@ -72,33 +68,35 @@ a:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 <main>
 <section class="home-hero">
   <div class="home-lead">
-    <h1>See everything your Kiwi-106 can do</h1>
+    <h1>Patch editor and librarian for the Kiwi-106</h1>
     <div>
-      <p>If you put the Kiwi-106 upgrade in your Juno-106, you got a lot more synth than the front panel has room for. This free editor puts its settings on your screen, where you can see them and change them.</p>
+      <p>For Juno-106s with the Kiwitechnics upgrade. Runs on Linux, Windows and Mac, in Chrome, or in your DAW as a VST3 or AU. Free and open source.</p>
       <div class="home-keys">
         <a class="home-key home-key-main" href="app/?demo">Try the demo</a>
         <a class="home-key" href="#download">Download the beta</a>
       </div>
     </div>
   </div>
-  <div class="home-synth"><div><img src="img/panel.webp" width="1500" height="950" alt="The editor's front panel view, showing the synth's sliders, buttons and keyboard"></div></div>
+  <div class="home-synth"><div><img src="img/panel.webp" width="1500" height="950" alt="The front panel view"></div></div>
 </section>
 
 <section class="home-band">
   <div class="home-in home-row">
     <div>
-      <h2>Every setting on one page</h2>
-      <p>Move a slider and the synth changes with it. You can type an exact value, drag the envelope curves, undo a change you don't like, and compare two versions of a sound.</p>
+      <h2>Patch editor</h2>
+      <p>Both LFOs, both envelopes, mod routing, arpeggiator, sequence and pattern settings, all on one page. Edits go to the synth as you make them. Has undo and A/B compare.</p>
+      <p>There are also three views that look like the front panel.</p>
     </div>
-    <a href="img/modern.webp"><img class="home-shot" src="img/modern.webp" width="1500" height="950" loading="lazy" alt="The Modern view with LFO, DCO, filter, envelope and arpeggio settings"></a>
+    <a href="img/modern.webp"><img class="home-shot" src="img/modern.webp" width="1500" height="950" loading="lazy" alt="The Modern view of a patch"></a>
   </div>
 </section>
 
 <section class="home-band home-low">
   <div class="home-in home-row">
     <div>
-      <h2>Draw sequences while they play</h2>
-      <p>Draw notes, rests and slides on a grid and hear them the next time round. Change the filter or glide from one step to the next, and chop a sound with a pattern. Bring in a MIDI file, or save one.</p>
+      <h2>Sequencer</h2>
+      <p>A piano roll for the Kiwi's 8 sequences, up to 124 steps with six notes per step. It edits the 8 patterns too, and imports and exports MIDI files.</p>
+      <p>Cutoff, volume, portamento and envelope times can change per step. The Kiwi can't store those, so the editor sends them during playback.</p>
     </div>
     <a href="manual/img/sequence.webp"><img class="home-shot" src="manual/img/sequence.webp" width="1600" height="1080" loading="lazy" alt="The Sequence page with a bass line, chords and a cutoff lane"></a>
   </div>
@@ -107,54 +105,56 @@ a:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 <section class="home-band">
   <div class="home-in home-row">
     <div>
-      <h2>Use it inside your music program</h2>
-      <p>The editor is also a VST3 and AU plugin. Play the Kiwi from a track, automate its filter or envelopes, and open a song later with the sound as you left it. The sound still comes from your synth. <a href="manual/#plugin">How to set it up</a></p>
+      <h2>VST3 and AU plugin</h2>
+      <p>The same editor in your DAW. It sends the track's MIDI to the Kiwi, patch settings can be automated, and the patch is saved with the project.</p>
+      <p>Audio comes from the synth, not the plugin, so record it through your audio interface. <a href="manual/#plugin">Plugin setup</a></p>
     </div>
-    <a href="img/plugin.webp"><img class="home-shot" src="img/plugin.webp" width="1500" height="1030" loading="lazy" alt="The plugin's window, opened from a track in Ableton Live"></a>
-  </div>
-</section>
-
-<section class="home-band home-blue">
-  <div class="home-in">
-    <h2>Look after your sounds</h2>
-    <div class="home-three">
-      <div><h3>Back up the whole synth</h3><p>All 512 patches, plus your patterns and sequences, go into one file. It takes a little over a minute, and you can put them back whenever you need to.</p></div>
-      <div><h3>Keep track of your patches</h3><p>See what's in each group by name, load a patch with a click, and store your own where you want it.</p></div>
-      <div><h3>Bring your old Juno sounds</h3><p>Open Juno-106 patch files, one sound or a whole bank, and play them on the Kiwi.</p></div>
-    </div>
+    <a href="img/plugin.webp"><img class="home-shot" src="img/plugin.webp" width="1500" height="1030" loading="lazy" alt="The plugin window, opened from a track in Ableton Live"></a>
   </div>
 </section>
 
 <section class="home-band home-low">
   <div class="home-in home-row">
     <div>
-      <h2>Find the voice that's acting up</h2>
-      <p>These are old synths. Run the audio into your computer and the editor plays each voice in turn, then shows which one is quiet, silent or out of tune, and which trimmer adjusts it.</p>
+      <h2>Librarian</h2>
+      <p>Backs up all 512 patches, 8 patterns and 8 sequences to one .syx file in a little over a minute. You can restore all of it or only some.</p>
+      <p>Imports Kiwi-106 and stock Juno-106 patches and banks.</p>
     </div>
-    <a href="img/diagnostics.webp"><img class="home-shot" src="img/diagnostics.webp" width="1500" height="765" loading="lazy" alt="The Diagnostics page with a scope, a voice test and a tuning meter"></a>
+    <a href="manual/img/library.webp"><img class="home-shot" src="manual/img/library.webp" width="1500" height="535" loading="lazy" alt="The Library page with a group of patches"></a>
   </div>
 </section>
 
-<section class="home-band" id="download">
+<section class="home-band">
+  <div class="home-in home-row">
+    <div>
+      <h2>Voice diagnostics</h2>
+      <p>Plays each of the six voices, measures its level and filter tuning through your audio input, and lists the ones that are off, with the trimmer number.</p>
+      <p>Also has a scope, and a meter for calibration.</p>
+    </div>
+    <a href="img/diagnostics.webp"><img class="home-shot" src="img/diagnostics.webp" width="1500" height="765" loading="lazy" alt="The Diagnostics page after a voice test"></a>
+  </div>
+</section>
+
+<section class="home-band home-low" id="download">
   <div class="home-in">
-    <h2>Get the beta</h2>
-    <p class="home-need">You need a Juno-106 with the Kiwi-106 upgrade and a MIDI interface connected both ways. This is a beta, so back up your synth before you change anything.</p>
+    <h2>Download</h2>
+    <p class="home-need">Needs a Juno-106 with the Kiwi-106 upgrade and a MIDI interface, IN and OUT both connected. This is a beta: back up your synth first.</p>
     <ul class="home-gets">
-      <li><h3><a href="app/">In your browser</a></h3><p>Chrome or Edge on a computer. Nothing to install.</p></li>
-      <li><h3><a href="https://github.com/prestonbrown/kiwi106-editor/releases">Linux</a></h3><p>AppImage, .deb and .rpm. This is what it has been tested on.</p></li>
-      <li><h3><a href="https://github.com/prestonbrown/kiwi106-editor/releases">Windows</a></h3><p>Not tested yet. Windows will warn you that it doesn't know the publisher: click More info, then Run anyway.</p></li>
+      <li><h3><a href="app/">Browser</a></h3><p>Chrome or Edge on a computer.</p></li>
+      <li><h3><a href="https://github.com/prestonbrown/kiwi106-editor/releases">Linux</a></h3><p>AppImage, .deb and .rpm. Tested with firmware 2.04.</p></li>
+      <li><h3><a href="https://github.com/prestonbrown/kiwi106-editor/releases">Windows</a></h3><p>Not tested with a synth yet. The installer isn't signed: if Windows blocks it, click More info, then Run anyway.</p></li>
       <li><h3><a href="https://github.com/prestonbrown/kiwi106-editor/releases">Mac</a></h3><p>Apple silicon and Intel. Not tested with a synth yet.</p></li>
-      <li><h3><a href="https://github.com/prestonbrown/kiwi106-editor/releases">Plugin</a></h3><p>VST3 for Linux, Windows and Mac, and AU for Mac. Tested in Ableton Live 12 on a Mac. Not tested with a synth on Windows yet.</p></li>
+      <li><h3><a href="https://github.com/prestonbrown/kiwi106-editor/releases">Plugin</a></h3><p>VST3 for Linux, Windows and Mac, AU for Mac. Tested in Ableton Live 12 on a Mac. Not tested with a synth on Windows or in a DAW on Linux yet.</p></li>
     </ul>
-    <p class="home-tell">If something goes wrong, please <a href="https://github.com/prestonbrown/kiwi106-editor/issues">tell me about it</a>.</p>
+    <p class="home-tell"><a href="https://github.com/prestonbrown/kiwi106-editor/issues">Report a bug</a></p>
   </div>
 </section>
 </main>
 
 <footer class="home-foot">
   <div class="home-in">
-    <p>Made by Preston Brown. Free and open source under the GPL. <a href="https://github.com/prestonbrown/kiwi106-editor">Source code</a></p>
-    <p>Unofficial. Not affiliated with or endorsed by Kiwitechnics or Roland. Apart from the plugin's window, the pictures show the demo, which lets you try the controls but makes no sound.</p>
+    <p>By Preston Brown. GPL-3.0. <a href="https://github.com/prestonbrown/kiwi106-editor">Source code</a></p>
+    <p>Unofficial. Not affiliated with or endorsed by Kiwitechnics or Roland. Except for the plugin window, the pictures show the built-in demo synth, which makes no sound.</p>
   </div>
 </footer>
 </body>

@@ -1,6 +1,6 @@
 # The editor as a plugin
 
-A VST3 (and, on a Mac, an AU) that controls a real Kiwi-106 from a music program. It makes no sound of its own: it plays
+A VST3 (and, on a Mac, an AU) that controls a real Kiwi-106 from a DAW. It makes no sound of its own: it plays
 the track's notes on the synth, lets the program automate every patch setting, and keeps the sound with the song.
 
 ## Build
@@ -56,7 +56,7 @@ JUCE is used under the AGPLv3, which may be combined with this project's GPL.
 ## Install
 
 Each release has one download a system, with the plugin, a README.txt and the license texts. Copy the plugin here, then
-restart the music program.
+restart the DAW.
 
 | System | Folder |
 |---|---|
@@ -80,7 +80,7 @@ is gone (`removed-under-dumps`) shows only with `address`. The window's side is 
 
 ## Testing with a real synth
 
-`-DKIWI106_TRIAL_HOST=ON` also builds `TrialHost`, a small stand-in for a music program: see `test/TrialHost.cpp`.
+`-DKIWI106_TRIAL_HOST=ON` also builds `TrialHost`, a small stand-in for a DAW: see `test/TrialHost.cpp`.
 Save the synth's working sound and sequence first, and put them back after.
 
 | Check | How |
@@ -89,7 +89,7 @@ Save the synth's working sound and sequence first, and put them back after.
 | A song brings its sound back | `recall-save <file>`, change the sound, `recall-load <file>`. It must report 0 settings as moved by hand |
 | Whole sounds during playing | `busy <file>`, then `read <file>`. The two files must match |
 | The plugin follows the rules | pluginval at level 5, which moves every setting. On a Mac also `auval -v aumu Kw06 Kuip`, inside a login session |
-| A real music program | A clip with short notes, then one held note with the cutoff automated. Record the synth and compare |
+| A real DAW | A clip with short notes, then one held note with the cutoff automated. Record the synth and compare |
 
 Results on 2026-12-27, firmware 2.04:
 
@@ -103,7 +103,7 @@ Results on 2026-12-27, firmware 2.04:
 | A setting moved in the window can be automated | not tried | not tried | works |
 | Reconnects after a replug | not tried | not tried | works |
 
-Live 10.1 Lite also loads the VST3 and shows its window. On Windows it builds, passes pluginval at level 5 and shows its window; no synth or music program has been tried there.
+Live 10.1 Lite also loads the VST3 and shows its window. On Windows it builds, passes pluginval at level 5 and shows its window; no synth or DAW has been tried there.
 
 Timing on Linux, blocks of 256 at 48 kHz, cutoff moved in every block with eighth notes:
 
