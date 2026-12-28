@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { DOUBLE_CLICK_MS } from '../confirm.svelte';
-import { SlotKeyPresses } from './slotKeys.svelte';
+import { SlotKeyPresses } from './slotPresses.svelte';
 
 let keys: SlotKeyPresses;
 beforeEach(() => {

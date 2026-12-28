@@ -45,6 +45,7 @@ People keep years of sounds in these machines. A careless message can lose them.
   a helper before writing one: `Confirm`, `saveFile`, `patchValues`, `HeldKeys`, `WriteKey`.
 - Every message the editor sends also works on `VirtualKiwi`, so the demo and the tests behave like the synth.
 - Comments say what the code does now, and why. History belongs in commit messages.
+- Two files may not differ only in capitals: Windows and Mac take `SlotKeys.svelte` and `slotKeys.svelte.ts` for the same import.
 - CSS classes start with the name of their component. Colors and layers come from the variables in `app.css`.
 - American spelling.
 

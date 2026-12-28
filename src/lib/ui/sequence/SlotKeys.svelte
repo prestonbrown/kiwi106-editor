@@ -3,7 +3,7 @@
   import { SLOT_COUNT } from '../../protocol/sequence';
   import { app } from '../../state.svelte';
   import { editor } from '../../seq/editor.svelte';
-  import { SlotKeyPresses } from './slotKeys.svelte';
+  import { SlotKeyPresses } from './slotPresses.svelte';
 
   // The eight stored slots: a press opens one, or stores in it after STORE.
   let { kind }: { kind: SlotKind } = $props();
