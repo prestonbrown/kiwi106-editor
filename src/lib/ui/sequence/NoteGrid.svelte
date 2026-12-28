@@ -3,7 +3,8 @@
   import { MAX_STEPS, NOTE_MAX, NOTE_MIN, VOICES } from '../../protocol/sequence';
   import { app } from '../../state.svelte';
   import { editor } from '../../seq/editor.svelte';
-  import { countPerStep, DEFAULT_LEVEL, end, type Note, type Notes, place, without } from '../../seq/notes';
+  import { boxed, dragTo, draw as drawNote, grab, isTap, noteAt, type NoteDrag, onRightEnd, type Square, squareAt, tappedAway, toggled } from '../../seq/gridDrag';
+  import { countPerStep, DEFAULT_LEVEL, end, type Note, place } from '../../seq/notes';
   import { STEP_SETTINGS } from '../../seq/stepSettings';
   import { isBlackKey, noteName } from '../../noteNames';
   import { newGesture } from '../modern/history';
@@ -19,9 +20,6 @@
   const KEYS_PX = 82;
   const ROWS = NOTE_MAX - NOTE_MIN + 1;
   const PIANO = Array.from({ length: ROWS }, (_, i) => NOTE_MAX - i);
-  /** Pointer travel under this is a tap. */
-  const TAP_PX = 4;
-  const EDGE_PX = 9;
   const ACCENT = 'var(--kiwi-btn-orange)';
 
   let scroller: HTMLDivElement;
@@ -54,9 +52,8 @@
 
   // ---- Drawing and dragging -----------------------------------------------------------------
 
-  type Drag =
-    | { kind: 'draw' | 'move' | 'length'; pointer: number; x: number; y: number; from: { step: number; note: number }; base: Notes; which: Note[]; grabbed: Note; gesture: number; moved: boolean; tapped: boolean }
-    | { kind: 'box'; pointer: number; x: number; y: number; from: { step: number; note: number }; to: { step: number; note: number }; before: ReadonlySet<Note> };
+  /** A drag of notes, or of a box that chooses them, by one pointer from where it went down. */
+  type Drag = { pointer: number; x: number; y: number } & ((NoteDrag & { gesture: number }) | { kind: 'box'; from: Square; to: Square; before: ReadonlySet<Note> });
   let drag = $state.raw<Drag | null>(null);
   /** Length of the next note drawn. */
   let lastLength = 1;
@@ -65,62 +62,50 @@
   let gridFocused = $state(false);
 
   /** Moves to a square, which is also where PASTE puts notes. */
-  function goTo(p: { step: number; note: number }) {
+  function goTo(p: Square) {
     cursor = p;
     if (!editor.recording) editor.cursor = p.step;
   }
 
-  function at(e: PointerEvent | MouseEvent): { step: number; note: number } {
+  function at(e: PointerEvent | MouseEvent): Square {
     const r = grid.getBoundingClientRect();
-    return {
-      step: Math.max(0, Math.min(shownSteps - 1, Math.floor((e.clientX - r.left) / stepPx))),
-      note: Math.max(NOTE_MIN, Math.min(NOTE_MAX, NOTE_MAX - Math.floor((e.clientY - r.top) / ROW))),
-    };
+    return squareAt(e.clientX - r.left, e.clientY - r.top, { stepPx, rowPx: ROW, steps: shownSteps });
   }
-
-  const noteAt = (p: { step: number; note: number }) => editor.notes.find((n) => n.note === p.note && n.step <= p.step && end(n) > p.step);
 
   function down(e: PointerEvent) {
     // A second finger does not take over from the first.
     if (e.button === 1 || drag) return;
     const p = at(e);
-    const hit = noteAt(p);
+    const hit = noteAt(editor.notes, p);
     goTo(p);
     if (e.button === 2) {
       if (hit) editor.remove(new Set([hit]));
       return;
     }
     grid.setPointerCapture(e.pointerId);
-    const selecting = view.selecting || e.shiftKey || e.ctrlKey || e.metaKey;
+    const pointer = { pointer: e.pointerId, x: e.clientX, y: e.clientY };
+    const adding = e.shiftKey || e.ctrlKey || e.metaKey;
+    const selecting = view.selecting || adding;
     if (!hit && selecting) {
-      const before = e.shiftKey || e.ctrlKey || e.metaKey ? editor.selection : new Set<Note>();
+      const before = adding ? editor.selection : new Set<Note>();
       editor.selection = before;
-      drag = { kind: 'box', pointer: e.pointerId, x: e.clientX, y: e.clientY, from: p, to: p, before };
+      drag = { ...pointer, kind: 'box', from: p, to: p, before };
       return;
     }
     if (hit && selecting) {
-      const s = new Set(editor.selection);
-      if (!s.delete(hit)) s.add(hit);
-      editor.selection = s;
-      if (!s.has(hit)) return;
+      editor.selection = toggled(editor.selection, hit);
+      if (!editor.selection.has(hit)) return;
     }
-    const common = { pointer: e.pointerId, x: e.clientX, y: e.clientY, from: p, gesture: newGesture(), moved: false };
+    const gesture = newGesture();
     if (hit) {
-      const right = grid.getBoundingClientRect().left + end(hit) * stepPx;
-      const edge = right - e.clientX < Math.min(EDGE_PX, stepPx / 3);
-      const which = editor.selection.has(hit) ? [...editor.selection] : [hit];
-      drag = { ...common, kind: edge ? 'length' : 'move', base: editor.notes, which, grabbed: hit, tapped: !selecting };
+      const onEnd = onRightEnd(hit, e.clientX - grid.getBoundingClientRect().left, stepPx);
+      drag = { ...pointer, ...grab(editor.notes, editor.selection, hit, p, onEnd, !selecting), gesture };
       return;
     }
-    const level = editor.notes.findLast((n) => n.step <= p.step)?.level ?? DEFAULT_LEVEL;
-    const length = Math.max(1, Math.min(lastLength, MAX_STEPS - p.step));
-    const made = (l: number): Note => ({ step: p.step, note: p.note, length: l, level, slide: false });
-    const base = editor.notes;
-    // A shorter note fits where the last length does not.
-    const note = [length, 1].map(made).find((n) => place(base, [n]));
-    if (!editor.edit(note ? place(base, [note]) : null, note ? [note] : [], common.gesture)) return;
+    const drawn = drawNote(editor.notes, p, lastLength);
+    if (!editor.edit(drawn?.notes ?? null, drawn?.drag.which, gesture)) return;
     editor.preview(p.note);
-    drag = { ...common, kind: 'draw', base, which: [note!], grabbed: note!, tapped: false };
+    drag = { ...pointer, ...drawn!.drag, gesture };
   }
 
   function move(e: PointerEvent) {
@@ -128,38 +113,26 @@
     const p = at(e);
     if (drag.kind === 'box') {
       drag = { ...drag, to: p };
-      const [s0, s1] = [Math.min(drag.from.step, p.step), Math.max(drag.from.step, p.step)];
-      const [n0, n1] = [Math.min(drag.from.note, p.note), Math.max(drag.from.note, p.note)];
-      editor.selection = new Set([...drag.before, ...editor.notes.filter((n) => n.step <= s1 && end(n) > s0 && n.note >= n0 && n.note <= n1)]);
+      editor.selection = boxed(editor.notes, drag.before, drag.from, p);
       return;
     }
-    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < TAP_PX) return;
-    const { base, which, grabbed, from, gesture } = drag;
-    let edited: Note[];
-    if (drag.kind === 'move') {
-      const by = Math.max(-Math.min(...which.map((n) => n.step)), Math.min(MAX_STEPS - Math.max(...which.map(end)), p.step - from.step));
-      const up = Math.max(NOTE_MIN - Math.min(...which.map((n) => n.note)), Math.min(NOTE_MAX - Math.max(...which.map((n) => n.note)), p.note - from.note));
-      if (!drag.moved && !by && !up) return;
-      edited = which.map((n) => ({ ...n, step: n.step + by, note: n.note + up }));
-      if (up !== lastUp && edited.length === 1) editor.preview(edited[0].note);
-      lastUp = up;
-    } else {
-      const longer = drag.kind === 'draw' ? Math.max(1, p.step - grabbed.step + 1) - grabbed.length : p.step - from.step;
-      if (drag.kind === 'length' && !drag.moved && !longer) return;
-      edited = which.map((n) => ({ ...n, length: Math.max(1, Math.min(MAX_STEPS - n.step, n.length + longer)) }));
-      lastLength = Math.max(1, grabbed.length + longer);
-    }
-    const next = place(without(base, new Set(which)), edited);
+    if (!drag.moved && isTap(e.clientX - drag.x, e.clientY - drag.y)) return;
+    const dragged = dragTo(drag, p);
+    if (!dragged) return;
+    const { edited, notes, up, length } = dragged;
+    if (up !== lastUp && edited.length === 1) editor.preview(edited[0].note);
+    lastUp = up;
+    if (length !== null) lastLength = length;
+    const { gesture } = drag;
     drag = { ...drag, moved: true };
-    editor.edit(next, edited, gesture);
+    editor.edit(notes, edited, gesture);
   }
   let lastUp = 0;
 
   function up(e: PointerEvent) {
     if (drag?.pointer !== e.pointerId) return;
-    if (drag.kind !== 'box' && e.type !== 'pointercancel') {
-      if (drag.kind !== 'draw' && !drag.moved && drag.tapped) editor.remove(new Set([drag.grabbed]));
-    }
+    const gone = drag.kind !== 'box' && e.type !== 'pointercancel' ? tappedAway(drag) : null;
+    if (gone) editor.remove(new Set([gone]));
     lastUp = 0;
     drag = null;
   }
@@ -178,7 +151,7 @@
       } else if (e.shiftKey && by[0]) editor.lengthen(by[0]);
       else editor.shift(by[0], by[1] * (e.shiftKey ? 12 : 1));
     } else if (e.key === 'Enter' && !chosen) {
-      const hit = noteAt(cursor);
+      const hit = noteAt(editor.notes, cursor);
       if (hit) editor.remove(new Set([hit]));
       else if (editor.edit(place(editor.notes, [{ ...cursor, length: 1, level: DEFAULT_LEVEL, slide: false }]))) editor.preview(cursor.note);
     } else return;
@@ -297,7 +270,7 @@
       id="seq-grid"
       bind:this={grid}
       role="application"
-      aria-label="Notes. Step {cursor.step + 1}, {noteName(cursor.note)}{noteAt(cursor) ? ', note' : ', empty'}"
+      aria-label="Notes. Step {cursor.step + 1}, {noteName(cursor.note)}{noteAt(editor.notes, cursor) ? ', note' : ', empty'}"
       tabindex="0"
       style:height="{ROWS * ROW}px"
       style:background-image={background}

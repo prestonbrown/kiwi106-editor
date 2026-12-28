@@ -4,7 +4,7 @@
 
     npm ci
     npm run dev        # http://localhost:5173, add ?demo for the virtual synth
-    npm test
+    npm test           # also fails when the tests outgrow 35% of the app
     npm run check      # svelte-check and tsc
     npm run build
     npm run preview    # serves the built editor and prints its address
@@ -52,7 +52,8 @@ The Pages workflow publishes `main` to GitHub Pages. The repository's Pages sour
    and `cargo update --workspace --offline` in `src-tauri/`, so both lock files follow.
 2. Give the Unreleased part of `CHANGELOG.md` a `## [<version>] - <date>` heading. It becomes the release notes.
    Add a `<release>` to the metainfo file in `src-tauri/linux/`, with `~` where the version has `-`.
-3. Push `main` and wait for CI to pass. Then push a `v<version>` tag.
+3. Push the commit to a branch and wait for CI to pass. Then push a `v<version>` tag on it. Not `main` yet: that publishes
+   the site, whose download links must work.
 4. The Release workflow tests, then builds the installers and the plugin downloads into a draft prerelease. It takes
    10 to 20 minutes, longer when Apple's notary service is slow.
 5. Check the draft, all with the new version:
@@ -62,5 +63,6 @@ The Pages workflow publishes `main` to GitHub Pages. The repository's Pages sour
 
    Start one of the editors, and open one of the plugins in a DAW.
 6. Publish it: `gh release edit v<version> --draft=false`. Leave it marked as a prerelease while the project is in beta.
+7. Push `main`, and look at the site.
 
 New features raise the middle number (0.1 to 0.2). Fixes alone raise the beta number.

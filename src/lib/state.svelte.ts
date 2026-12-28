@@ -1,74 +1,40 @@
 // App-wide state: the connection, and the editor's copies of the synth's buffers.
 
-import { PROTECT_ON, verifiedWrite, whyNotStored, writeBackup, type Written } from './midi/backup';
+import { verifiedWrite, whyNotStored, type Written } from './midi/backup';
+import { ClockFollower } from './clockFollower.svelte';
+import { Library } from './library.svelte';
+import { LiveNotes } from './liveNotes';
+import { hex, Log, type LogEntry } from './log.svelte';
 import { demoPatches } from './midi/demoPatches';
 import { accessFailure, lacksMidi, type MidiAccess, PROBLEMS } from './connection';
 import { KiwiClient } from './midi/client';
-import { ClockRelay } from './midi/clock';
-import { evenTicks, tempoBpm, TICKS_PER_BEAT } from './protocol/timing';
+import { tempoBpm } from './protocol/timing';
+import { readSaved } from './saved';
 import { follow, type MidiPorts, openMidiPorts } from './midi/ports';
 import { type EditBuffers, NOT_PUT_BACK, readStoredNames, restoreEditBuffers, sameBytes, saveEditBuffers, type SlotKind, SLOT_PARAM } from './midi/slotNames';
 import { SimTransport, VirtualKiwi } from './midi/simulator';
 import { PortGoneError, type Transport } from './midi/transport';
-import { emptyBackup } from './protocol/backup';
-import { GLOBAL_PARAM_BY_ID, GLOBAL_SIZE } from './protocol/global';
-import { getParam, newPatch, PATCH_COUNT, PATCH_PARAM_BY_ID, type ParamDef, paramMessageData, patchLocation, setParam } from './protocol/patch';
+import { channelIn, GLOBAL_SIZE } from './protocol/global';
+import { getParam, newPatch, PATCH_PARAM_BY_ID, type ParamDef, paramMessageData, patchNumber, setParam, setPatchName as writePatchName } from './protocol/patch';
 import { SLOT_COUNT } from './protocol/sequence';
 import type { InquiryReply } from './protocol/sysex';
 
 export type ConnStatus = 'idle' | 'searching' | 'connected' | 'error';
 
-export interface LogEntry {
-  at: number;
-  dir: 'in' | 'out' | 'note';
-  text: string;
-}
+export { logTime, type LogEntry } from './log.svelte';
 
 const PORTAMENTO = PATCH_PARAM_BY_ID.get('portamento')!;
 const PORTAMENTO_RATE = PATCH_PARAM_BY_ID.get('portamentoRate')!;
 /** Sent singly, these change the stored value but the synth keeps playing as before; a whole patch takes effect. */
 const NEEDS_WHOLE_PATCH: ReadonlySet<string> = new Set(['arpEnable', 'seqEnable', 'patternEnable', 'hold']);
-const ARP_ENABLE = PATCH_PARAM_BY_ID.get('arpEnable')!;
-const ARP_DIVIDE = PATCH_PARAM_BY_ID.get('arpClockDivide')!;
 const DEFAULT_PORTAMENTO_RATE = 700;
-const LOG_LIMIT = 500;
 const PORT_PREF_KEY = 'kiwi106.ports';
-const CLOCK_KEY = 'kiwi106.clockFrom';
-const CLOCK_INTERNAL = 0;
-const CLOCK_MIDI = 1;
-const CLOCK_CHECK_MS = 500;
 const SLOT_OFFSETS = Object.values(SLOT_PARAM).map((id) => PATCH_PARAM_BY_ID.get(id)!.offset);
-
-/** Slot numbers a failed WRITE ALL names on screen; the rest are counted. */
-const SLOTS_NAMED = 6;
-
-function slotList(indexes: number[]): string {
-  const named = indexes.slice(0, SLOTS_NAMED).map((i) => {
-    const at = patchLocation(i);
-    return `${at.group}-${at.bank}${at.patch}`;
-  });
-  const more = indexes.length - named.length;
-  return named.join(', ') + (more ? ` and ${more} more` : '');
-}
 
 const noStoredNames = (): Record<SlotKind, (string | null)[]> => ({
   pattern: Array(SLOT_COUNT).fill(null),
   sequence: Array(SLOT_COUNT).fill(null),
 });
-
-function hex(bytes: Uint8Array, max = 48): string {
-  const parts = Array.from(bytes.subarray(0, max), (b) => b.toString(16).padStart(2, '0'));
-  return parts.join(' ') + (bytes.length > max ? ` … (${bytes.length} bytes)` : '');
-}
-
-function time(at: number): string {
-  const d = new Date(performance.timeOrigin + at);
-  return d.toLocaleTimeString(undefined, { hour12: false }) + '.' + String(d.getMilliseconds()).padStart(3, '0');
-}
-
-export function logTime(e: LogEntry): string {
-  return time(e.at);
-}
 
 /** The edit buffer as it was when another sound took its place. */
 export interface LeftSound {
@@ -110,9 +76,6 @@ class AppState {
   editBuffer: Uint8Array = newPatch();
   globals: Uint8Array = new Uint8Array(GLOBAL_SIZE);
   globalsLoaded = $state(false);
-  library: (Uint8Array | null)[] = $state.raw(Array(PATCH_COUNT).fill(null));
-  /** Patches imported from a file and not yet written to the synth, by slot. They outlast a connection. */
-  pending = $state.raw<ReadonlyMap<number, Uint8Array>>(new Map());
   /** A long job was cut off with unsaved edits on screen; the next synth is sent them, not read. */
   private unsentSound = false;
   /** Memory index of the patch last loaded into the edit buffer, if known. */
@@ -135,11 +98,12 @@ class AppState {
   private moveListeners = new Set<(id: string, value: number) => void>();
   private storedListeners = new Set<(sound: Uint8Array) => void>();
   private slotListeners = new Set<(loaded: LoadedSlots | null) => void>();
-  private trackNotes = new Set<number>();
-  private playedListeners = new Set<(note: number, on: boolean) => void>();
-  private noteListeners = new Set<(note: number, on: boolean, at: number, channel: number) => void>();
-  /** The keys held down, with the channel each was played on. */
-  private heldNotes = new Map<number, number>();
+  private readonly liveNotes = new LiveNotes({
+    client: () => this.client,
+    channel: () => this.noteChannel(),
+    play: (client, bytes) => this.play(client, bytes),
+  });
+  private connectedListeners = new Set<() => void>();
 
   /** Names of the stored patterns and sequences, slot 1 first; null until read. */
   storedNames = $state.raw(noStoredNames());
@@ -153,16 +117,48 @@ class AppState {
   /** Reconnect or Demo is waiting for the edit buffers to go back. */
   waiting = $state(false);
 
-  /** Name of the MIDI input whose clock drives the synth; empty when it keeps its own time. */
-  clockFrom = $state(localStorage.getItem(CLOCK_KEY) ?? '');
-  clockRunning = $state(false);
-  clockBpm = $state<number | null>(null);
-  /** On for the first half of each beat. */
-  clockBeat = $state(false);
-  private stopClock: (() => void) | null = null;
-  /** The named clock source is not there; listen when a port by that name appears. */
-  private clockMissing = false;
+  private readonly clock = new ClockFollower({
+    client: () => this.client,
+    midi: () => this.midi,
+    inputs: () => this.inputs,
+    inputId: () => this.inputId,
+    sound: () => this.editBuffer,
+    setGlobalParam: (def, value) => this.setGlobalParam(def, value),
+    play: (client, bytes) => this.play(client, bytes),
+    fail: (e) => this.fail(e),
+    note: (text) => this.note(text),
+  });
+  readonly library = new Library({
+    client: () => this.client,
+    jobRunning: () => this.jobRunning,
+    exclusive: (work) => this.exclusive(work),
+    putBack: () => this.resendSound(),
+    rewritten: (index, data) => {
+      if (index !== this.currentIndex || (data && sameBytes(data, this.editBuffer))) return;
+      // Edits on screen belong to the patch that was there, so WRITE has no place for them until one is chosen.
+      if (this.dirty || !data) this.currentIndex = null;
+      else this.replaceSound(data, index, false, 'person');
+    },
+    clearError: () => (this.error = ''),
+    fail: (e) => this.fail(e),
+  });
   private lastPortamentoRate = DEFAULT_PORTAMENTO_RATE;
+
+  get clockFrom(): string {
+    return this.clock.from;
+  }
+
+  get clockRunning(): boolean {
+    return this.clock.running;
+  }
+
+  get clockBpm(): number | null {
+    return this.clock.bpm;
+  }
+
+  get clockBeat(): boolean {
+    return this.clock.beat;
+  }
 
   /** The tempo things keep time by: the clock source's while one is heard, else the settings'. */
   get bpm(): number {
@@ -171,7 +167,7 @@ class AppState {
     return tempoBpm(this.editBuffer, this.globals);
   }
 
-  log = $state.raw<LogEntry[]>([]);
+  private readonly messages = new Log();
   client = $state.raw<KiwiClient | null>(null);
   /** Counts disconnects, so that a search can tell it has been overtaken. */
   private attempt = 0;
@@ -191,14 +187,16 @@ class AppState {
   /** The connection a round of sending is under way on. */
   private flushing: KiwiClient | null = null;
 
-  note(text: string): void {
-    this.pushLog({ at: performance.now(), dir: 'note', text });
+  get log(): LogEntry[] {
+    return this.messages.entries;
   }
 
-  private pushLog(e: LogEntry): void {
-    const next = this.log.length >= LOG_LIMIT ? this.log.slice(-LOG_LIMIT + 1) : this.log.slice();
-    next.push(e);
-    this.log = next;
+  set log(entries: LogEntry[]) {
+    this.messages.entries = entries;
+  }
+
+  note(text: string): void {
+    this.messages.note(text);
   }
 
   touch(): void {
@@ -243,12 +241,18 @@ class AppState {
 
   /** Calls back for each note the editor, or the host's track in the plugin, plays on the synth. */
   onPlayedNote(listener: (note: number, on: boolean) => void): void {
-    this.playedListeners.add(listener);
+    this.liveNotes.onPlayed(listener);
   }
 
   /** Calls back for each note the synth sends, from its keys or its sequencer. */
   onSynthNote(listener: (note: number, on: boolean, at: number, channel: number) => void): void {
-    this.noteListeners.add(listener);
+    this.liveNotes.onSynth(listener);
+  }
+
+  /** Calls `listener` once each new connection has its sound, until the returned function is called. */
+  onConnected(listener: () => void): () => void {
+    this.connectedListeners.add(listener);
+    return () => void this.connectedListeners.delete(listener);
   }
 
   private slotsLoaded(loaded: LoadedSlots | null = null): void {
@@ -257,13 +261,15 @@ class AppState {
 
   /**
    * Runs a transfer of the synth's pattern or sequence memory, after any name read has put it back.
-   * Undefined if a long job is under way or the connection changed.
+   * Resolves to what `work` returned, or null if there is nothing to go by: it did not run, because
+   * there is no synth or a long job is under way, or the connection changed.
    */
-  async slotTransfer<T>(work: (client: KiwiClient) => Promise<T>): Promise<T | undefined> {
+  async slotTransfer<T>(work: (client: KiwiClient) => Promise<T>): Promise<{ value: T } | null> {
     const client = this.client;
-    if (!client || this.jobRunning) return undefined;
-    const result = await this.afterNames(client, () => work(client));
-    return this.client === client ? result : undefined;
+    if (!client || this.jobRunning) return null;
+    // Wrapped here, so that work with nothing to return differs from work that did not run.
+    const done = await this.afterNames(client, async () => ({ value: await work(client) }));
+    return done && this.client === client ? done : null;
   }
 
   /** `slot` counts from 0. */
@@ -285,7 +291,7 @@ class AppState {
       return;
     }
     if (this.portsRecalled) return;
-    const saved = (await this.midi.inUse?.()) ?? JSON.parse(localStorage.getItem(PORT_PREF_KEY) ?? 'null');
+    const saved = (await this.midi.inUse?.()) ?? readSaved(PORT_PREF_KEY, null);
     if (saved) {
       this.inputId ||= this.inputs.find((p) => p.name === saved.input)?.id ?? '';
       this.outputId ||= this.outputs.find((p) => p.name === saved.output)?.id ?? '';
@@ -306,8 +312,7 @@ class AppState {
 
   private async portsChanged(midi: MidiPorts): Promise<void> {
     await this.refreshPorts(midi);
-    const back = this.inputs.some((p) => p.name === this.clockFrom && p.id !== this.inputId);
-    if (this.clockMissing && this.client && back) this.setClockFrom(this.clockFrom);
+    this.clock.portsChanged();
   }
 
   private async refreshPorts(midi: MidiPorts): Promise<void> {
@@ -386,6 +391,7 @@ class AppState {
     if (this.synthBusy) return;
     if (this.namesJob) await this.putBackNames();
     this.disconnect();
+    this.library.setAside();
     this.error = '';
     // The demo's sound takes the place of the one on screen.
     this.unsentSound = false;
@@ -416,9 +422,8 @@ class AppState {
   private watch(client: KiwiClient): void {
     client.onTraffic((dir, bytes, at) => {
       this.heard(dir);
-      this.pushLog({ at, dir, text: hex(bytes) });
-      const kind = bytes[0] & 0xf0;
-      if (dir === 'in' && (kind === 0x90 || kind === 0x80)) for (const l of this.noteListeners) l(bytes[1], kind === 0x90 && bytes[2] > 0, at, bytes[0] & 0x0f);
+      this.messages.push({ at, dir, text: hex(bytes) });
+      if (dir === 'in') this.liveNotes.received(bytes, at);
     });
   }
 
@@ -448,6 +453,7 @@ class AppState {
     }
     if (this.client !== client) return;
     if (this.clockFrom && !this.demo) this.setClockFrom(this.clockFrom);
+    for (const l of this.connectedListeners) l();
   }
 
   /** In the plugin, the song's sound is on the synth already or on its way there. False when there is none. */
@@ -468,101 +474,24 @@ class AppState {
     if (!sameBytes(sound, this.editBuffer)) this.replaceSound(sound, null, false, 'host');
   }
 
-  // ---- Imported patches --------------------------------------------------------------------
-
-  /** What a library slot shows: the imported patch waiting to be written, or the one read. */
-  patchAt(index: number): Uint8Array | null {
-    return this.pending.get(index) ?? this.library[index];
-  }
-
-  /** False, and nothing taken, while an earlier import still waits: WRITE ALL would write both. */
-  importPatches(patches: ReadonlyMap<number, Uint8Array>): boolean {
-    if (!patches.size) return true;
-    if (this.pending.size) return false;
-    this.pending = new Map(patches);
-    return true;
-  }
-
-  dropImport(index: number): void {
-    if (!this.pending.has(index)) return;
-    const next = new Map(this.pending);
-    next.delete(index);
-    this.pending = next;
-  }
-
-  discardImports(): void {
-    this.pending = new Map();
-  }
-
   // ---- Clock ------------------------------------------------------------------------------
 
   /** Runs the synth from the clock arriving at the named input, or from its own clock when empty. */
   setClockFrom(name: string): void {
-    this.stopClock?.();
-    this.clockMissing = false;
-    this.clockFrom = name;
-    localStorage.setItem(CLOCK_KEY, name);
-    const source = GLOBAL_PARAM_BY_ID.get('clockSource')!;
-    if (!name) {
-      this.setGlobalParam(source, CLOCK_INTERNAL);
-      return;
-    }
-    const client = this.client;
-    const midi = this.midi;
-    const input = this.inputs.find((p) => p.name === name && p.id !== this.inputId);
-    if (!client || !midi) return;
-    if (!input) {
-      this.clockMissing = true;
-      return;
-    }
-    this.setGlobalParam(source, CLOCK_MIDI);
-
-    const relay = new ClockRelay((bytes) => this.play(client, bytes));
-    let heard = 0;
-    const show = () => {
-      this.clockBpm = performance.now() - heard < CLOCK_CHECK_MS ? relay.bpm : null;
-      this.clockRunning = relay.running && this.clockBpm !== null;
-      if (!this.clockRunning) this.clockBeat = false;
-    };
-    const receive = (bytes: Uint8Array, at: number) => {
-      relay.handle(bytes, at);
-      if (bytes[0] !== 0xf8) return;
-      heard = performance.now();
-      const step = relay.count % TICKS_PER_BEAT;
-      if (relay.running && (step === 0 || step === TICKS_PER_BEAT / 2)) this.clockBeat = step === 0;
-    };
-    const stopNotes = client.transport.onMessage((bytes, at) => {
-      if ((bytes[0] & 0xf0) !== 0x90 || !bytes[2] || !getParam(this.editBuffer, ARP_ENABLE)) return;
-      const step = evenTicks(getParam(this.editBuffer, ARP_DIVIDE));
-      if (step) relay.arpNote(at, step);
-    });
-    const timer = setInterval(show, CLOCK_CHECK_MS / 2);
-    const stopSource = midi.listen(input.id, receive, (e) => {
-      if (!(e instanceof PortGoneError)) return this.fail(e);
-      this.clockMissing = true;
-      this.note(`Clock source ${name} disconnected`);
-    });
-    this.stopClock = () => {
-      clearInterval(timer);
-      stopNotes();
-      stopSource();
-      this.stopClock = null;
-      this.clockRunning = this.clockBeat = false;
-      this.clockBpm = null;
-    };
+    this.clock.follow(name);
   }
 
   disconnect(): void {
     this.attempt++;
-    this.stopClock?.();
     // The next connection looks for the clock source itself, and the demo has none.
-    this.clockMissing = false;
-    this.releaseNotes();
+    this.clock.stop();
+    this.liveNotes.release();
     this.dropPending();
     if ((this.jobs > 0 || this.storing > 0) && this.dirty && !this.demo) this.unsentSound = true;
     // What was read belongs to the synth that is going.
     this.leaveStepValues();
-    this.library = Array(PATCH_COUNT).fill(null);
+    this.library.forget();
+    if (this.demo) this.library.bringBack();
     this.globalsLoaded = false;
     this.loading = 0;
     this.jobs = 0;
@@ -645,7 +574,7 @@ class AppState {
     const client = this.client;
     if (!client || this.jobRunning) return;
     await this.read(client, () => client.getPatch(index), (p) => {
-      this.library = this.library.map((x, i) => (i === index ? p.slice() : x));
+      this.library.holds(new Map([[index, p]]));
       this.replaceSound(p, index, false, 'synth');
       // A patch that names no slot leaves the pattern and sequence in memory alone.
       if (SLOT_OFFSETS.some((o) => p[o])) this.slotsLoaded();
@@ -684,57 +613,6 @@ class AppState {
   }
 
   /**
-   * Stores each patch over its slot, as given at the call, until `canceled`, reading each back.
-   * `written` is told of a slot that took, `progress` of every slot tried. The synth then plays the
-   * sound on screen. A rewritten current patch is shown, unless unsaved edits are on screen.
-   */
-  async writePatches(
-    writes: { index: number; data: Uint8Array }[],
-    canceled: () => boolean,
-    written: (index: number) => void,
-    progress: (done: number, total: number) => void = () => {},
-  ): Promise<void> {
-    const client = this.client;
-    if (!client || this.jobRunning) return;
-    const backup = emptyBackup();
-    for (const { index, data } of writes) backup.patch.set(index, data.slice());
-    this.error = '';
-    await this.exclusive(async () => {
-      let current: Uint8Array | null = null;
-      const failed: number[] = [];
-      const unchecked: number[] = [];
-      try {
-        const result = await writeBackup(client, backup, ['patch'], {
-          canceled: () => canceled() || this.client !== client,
-          progress,
-          wrote: (_, index, { stored, ok }) => {
-            if (!stored) return void unchecked.push(index);
-            if (!ok) return void failed.push(index);
-            const data = stored.slice();
-            this.dropImport(index);
-            if (this.client === client) {
-              this.library = this.library.map((p, i) => (i === index ? data : p));
-              if (index === this.currentIndex) current = data;
-            }
-            written(index);
-          },
-        });
-        if (this.client !== client) throw new Error('Connection changed: not all patches were written');
-        if (result.stopped === 'protected') this.fail(new Error(PROTECT_ON));
-        else if (failed.length || unchecked.length) {
-          const parts = [failed.length && `Not stored: ${slotList(failed)}.`, unchecked.length && `No answer about: ${slotList(unchecked)}.`];
-          this.fail(new Error(parts.filter(Boolean).join(' ')));
-        }
-      } catch (e) {
-        this.fail(e);
-      }
-      if (this.client !== client) return;
-      if (current && !this.dirty && !sameBytes(current, this.editBuffer)) this.replaceSound(current, this.currentIndex, false, 'person');
-      await this.resendSound().catch((e) => this.fail(e));
-    });
-  }
-
-  /**
    * Sends a sequence from a file to the synth without storing it, and checks that it arrived whole.
    * It follows a name read, which puts its own copy of the sequence back, and holds off the next one.
    * False if nothing is known to have arrived: a long job is under way, or the connection changed.
@@ -770,6 +648,11 @@ class AppState {
   async storeEditBuffer(index: number): Promise<boolean> {
     const client = this.client;
     if (!client || this.loading) return false;
+    if (this.library.changes.has(index)) {
+      // In a swap, the patch waiting for this slot may have no other place.
+      this.error = `A library change is waiting for ${patchNumber(index)}. Write or undo it first.`;
+      return false;
+    }
     const buffer = this.editBuffer;
     const sent = buffer.slice();
     this.error = '';
@@ -797,8 +680,8 @@ class AppState {
       release();
     }
     const stored = written.stored!;
-    this.library = this.library.map((x, i) => (i === index ? stored.slice() : x));
-    this.dropImport(index);
+    this.library.holds(new Map([[index, stored]]));
+    this.library.drop(index);
     // Another sound may have arrived during the write.
     if (this.editBuffer !== buffer) return true;
     this.currentIndex = index;
@@ -933,7 +816,7 @@ class AppState {
   }
 
   setPatchName(name: string): void {
-    for (let i = 0; i < 20; i++) this.editBuffer[i] = i < name.length ? name.charCodeAt(i) & 0x7f : 0x20;
+    writePatchName(this.editBuffer, name);
     this.dirty = true;
     this.touch();
     this.tellShown(false);
@@ -950,7 +833,7 @@ class AppState {
   // ---- Pattern and sequence names ----------------------------------------------------------
 
   /** What tells the connected synth from another; it has no serial number. */
-  private synthKey(): string {
+  synthKey(): string {
     const d = this.device;
     return JSON.stringify([this.demo, this.transportName, d?.deviceId, d?.programVersion, d?.bootloaderVersion, d?.build]);
   }
@@ -1047,11 +930,15 @@ class AppState {
     }
   }
 
-  /** Before the window closes: lets a name read, and what waits for it, finish. False if a copy of the edit buffers is still kept. */
+  /**
+   * Before the window closes: lets a name read, and what waits for it, finish. False if something would be
+   * lost: a copy of the edit buffers still kept, or library changes not on the synth.
+   */
   async prepareClose(): Promise<boolean> {
     if (this.namesJob) await this.putBackNames();
-    if (!this.savedBuffers) return true;
-    this.fail(new Error('Unsaved pattern and sequence would be lost. Close again to quit anyway.'));
+    const lost = this.savedBuffers ? 'Unsaved pattern and sequence' : this.library.unsaved ? 'Library changes not on the synth' : '';
+    if (!lost) return true;
+    this.fail(new Error(`${lost} would be lost. Close again to quit anyway.`));
     return false;
   }
 
@@ -1128,43 +1015,25 @@ class AppState {
 
   /** MIDI channel the synth listens on (0-15); channel 1 until the globals are read. */
   private noteChannel(): number {
-    return this.globalsLoaded ? this.globals[0] & 0x0f : 0;
+    return this.globalsLoaded ? channelIn(this.globals) : 0;
   }
 
   noteOn(note: number, velocity = 100): void {
-    if (!this.client) return;
-    const channel = this.noteChannel();
-    this.heldNotes.set(note, channel);
-    this.play(this.client, Uint8Array.of(0x90 | channel, note & 0x7f, velocity));
-    for (const l of this.playedListeners) l(note, true);
+    this.liveNotes.noteOn(note, velocity);
   }
 
   noteOff(note: number): void {
-    const channel = this.heldNotes.get(note) ?? this.noteChannel();
-    this.heldNotes.delete(note);
-    if (this.client) this.play(this.client, Uint8Array.of(0x80 | channel, note & 0x7f, 0));
-    for (const l of this.playedListeners) l(note, false);
+    this.liveNotes.noteOff(note);
   }
 
   /** A note the plugin has played for the host's track; null when the host ends them all. */
   trackPlayed(note: number | null, on: boolean): void {
-    const notes = note === null ? [...this.trackNotes] : [note];
-    for (const n of notes) {
-      if (on) this.trackNotes.add(n);
-      else this.trackNotes.delete(n);
-      for (const l of this.playedListeners) l(n, on);
-    }
-  }
-
-  /** Lets go of every held key while the synth it sounds on can still be told. */
-  private releaseNotes(): void {
-    for (const note of [...this.heldNotes.keys()]) this.noteOff(note);
+    this.liveNotes.trackPlayed(note, on);
   }
 
   /** Pitch bend on the synth's channel, -1 to 1. */
   pitchBend(amount: number): void {
-    const v = Math.max(0, Math.min(16383, Math.round(8192 + amount * 8192)));
-    if (this.client) this.play(this.client, Uint8Array.of(0xe0 | this.noteChannel(), v & 0x7f, v >> 7));
+    this.liveNotes.pitchBend(amount);
   }
 
   setGlobalParam(def: ParamDef, value: number): void {

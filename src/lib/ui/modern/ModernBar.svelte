@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { PATCH_COUNT, patchLocation } from '../../protocol/patch';
+  import { PATCH_COUNT, patchNumber } from '../../protocol/patch';
   import { app } from '../../state.svelte';
   import { layout } from '../layout.svelte';
   import Nameplate from '../panel/Nameplate.svelte';
@@ -12,10 +12,7 @@
   const writeKey = new WriteKey();
   let find: FindSetting;
 
-  const numbered = (index: number | null) => {
-    const l = index === null ? null : patchLocation(index);
-    return l ? `${l.group}-${l.bank}-${l.patch}` : '';
-  };
+  const numbered = (index: number | null) => (index === null ? '' : patchNumber(index));
   /** While Write waits for its second press, the place it stores to. */
   const number = $derived(numbered(writeKey.armed ? writeKey.target : app.currentIndex));
   const elsewhere = $derived(writeKey.armed && writeKey.target !== app.currentIndex);

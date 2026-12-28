@@ -60,3 +60,6 @@ export function globalsText(globals: Uint8Array): string {
     })
     .join('');
 }
+
+/** The MIDI channel the synth listens on, 0-15. */
+export const channelIn = (globals: ArrayLike<number>): number => getParam(globals, GLOBAL_PARAM_BY_ID.get('midiChannelIn')!);

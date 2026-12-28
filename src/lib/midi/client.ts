@@ -35,8 +35,6 @@ export class KiwiClient {
   private waiters: { match: (b: Uint8Array) => boolean; resolve: (b: Uint8Array) => void }[] = [];
   private unsubscribe: () => void;
   private traffic = new Set<TrafficListener>();
-  /** Unsolicited Kiwi messages, e.g. the synth echoing a front-panel edit. */
-  private unsolicited = new Set<(m: KiwiMessage) => void>();
 
   constructor(
     readonly transport: Transport,
@@ -59,11 +57,6 @@ export class KiwiClient {
     return () => this.traffic.delete(l);
   }
 
-  onUnsolicited(l: (m: KiwiMessage) => void): () => void {
-    this.unsolicited.add(l);
-    return () => this.unsolicited.delete(l);
-  }
-
   private receive(bytes: Uint8Array, at: number): void {
     // Clock ticks, which the synth repeats on its MIDI Out, would bury everything else.
     if (bytes[0] === 0xf8) return;
@@ -73,10 +66,7 @@ export class KiwiClient {
       if (i >= 0) {
         const [w] = this.waiters.splice(i, 1);
         w.resolve(msg);
-        continue;
       }
-      const parsed = parseMessage(msg);
-      if (parsed) for (const l of this.unsolicited) l(parsed);
     }
   }
 
@@ -252,15 +242,6 @@ export class KiwiClient {
 
   storeSequence(slot: number, seq: Uint8Array): Promise<void> {
     return this.write(Cmd.Sequence, [slot, ...seq], this.writeGapMs);
-  }
-
-  /** Sends a raw message (a .syx file entry) and waits for the cable plus the write gap. */
-  sendRaw(bytes: Uint8Array, gapMs = this.writeGapMs): Promise<void> {
-    return this.serialize(async () => {
-      this.send(bytes);
-      await this.drain();
-      if (gapMs > 0) await new Promise((r) => setTimeout(r, gapMs));
-    });
   }
 }
 

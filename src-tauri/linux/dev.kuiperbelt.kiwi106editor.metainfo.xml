@@ -66,6 +66,11 @@
   </provides>
 
   <releases>
+    <release version="0.3.0~beta.2" date="2026-12-27" type="development">
+      <description>
+        <p>Swap, copy and find patches in the Library, with two groups side by side.</p>
+      </description>
+    </release>
     <release version="0.3.0~beta.1" date="2026-12-27" type="development">
       <description>
         <p>A new look for the Modern view, and a VST3 plugin of the editor, as a separate download.</p>

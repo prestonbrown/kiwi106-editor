@@ -105,6 +105,37 @@ it('follows the playing step and changes a setting for one step only', async () 
   expect(s.editor.playStep).toBeNull();
 });
 
+it('changes settings step by step after a reconnect with the page closed', async () => {
+  s.editor.replace([n(0, 40), n(1, 43)], 2, 'Mine');
+  s.editor.setStep('vcfCutoff', [0], 4000);
+  s.editor.setStep('vcfCutoff', [1], 1000);
+  await until(() => expect(s.held().name).toBe('Mine'));
+  await s.app.connectDemo();
+  const kiwi = s.app.demoSynth!;
+  await until(() => expect(decodeSequence(kiwi.sequenceEdit).name).toBe('Mine'));
+  s.app.setPatchParam(s.def('patchTempo'), 115);
+  s.app.setPatchParam(s.def('seqClockDivide'), 2);
+  const { getParam } = await import('../protocol/patch');
+  const heard: [number, number][] = [];
+  s.app.client!.onTraffic((dir, b) => dir === 'in' && (b[0] & 0xf0) === 0x90 && b[2] && heard.push([b[1], getParam(kiwi.editBuffer, s.def('vcfCutoff'))]));
+  s.editor.play(true);
+  await until(() => expect(heard.length).toBeGreaterThan(5));
+  for (const [note, cutoff] of heard.slice(2)) expect(Math.abs(cutoff - (note === 40 ? 4000 : 1000))).toBeLessThan(40);
+});
+
+it('leaves the memory of another synth alone until the page is opened', async () => {
+  s.editor.replace([n(0, 40)], 2, 'Mine');
+  await until(() => expect(s.held().name).toBe('Mine'));
+  vi.spyOn(s.app, 'synthKey').mockReturnValue('another');
+  await s.app.connectDemo();
+  const kiwi = s.app.demoSynth!;
+  const own = kiwi.sequenceEdit.slice();
+  await new Promise((r) => setTimeout(r, 200));
+  expect(kiwi.sequenceEdit).toEqual(own);
+  await s.editor.connect();
+  await until(() => expect(decodeSequence(kiwi.sequenceEdit).name).toBe('Mine'));
+});
+
 it('records keys step by step, with rests and ties', async () => {
   s.editor.replace([], 1, 'Mine');
   s.editor.record(true);

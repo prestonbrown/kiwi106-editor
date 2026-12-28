@@ -113,6 +113,10 @@ class BackupJob {
   async restore(kinds: readonly StoredKind[]): Promise<void> {
     const opened = this.opened;
     if (!opened || !this.canRun || !kinds.length) return;
+    if (kinds.includes('patch') && app.library.changes.size) {
+      this.report = report('Write or discard the library changes first', true);
+      return;
+    }
     this.made = null;
     await this.run('Restoring', async (client) => {
       let current: Uint8Array | null = null;
@@ -120,13 +124,13 @@ class BackupJob {
       try {
         const result = await writeBackup(client, opened.backup, kinds, {
           ...this.hooks(client),
-          wrote: (kind, index, { stored, ok }) => {
+          wrote: (kind, index, { stored }) => {
             done++;
-            if (ok && kind === 'patch') app.dropImport(index);
             if (app.client !== client || !stored) return;
             this.remember(kind, index, stored);
             if (kind !== 'patch') return;
-            app.library = app.library.map((p, i) => (i === index ? stored.slice() : p));
+            app.library.holds(new Map([[index, stored]]));
+            app.library.drop(index);
             if (index === app.currentIndex) current = stored;
           },
         });

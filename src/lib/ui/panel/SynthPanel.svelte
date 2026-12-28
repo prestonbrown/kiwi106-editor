@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { patchLocation, PATCHES_PER_GROUP } from '../../protocol/patch';
+  import { patchDigits, patchLocation, patchNumber, PATCHES_PER_GROUP } from '../../protocol/patch';
   import { app } from '../../state.svelte';
   import { cycle, max, panel, set, toggle, val, type PanelPage } from '../patchValues.svelte';
   import Bender from './Bender.svelte';
@@ -212,7 +212,7 @@
   let picked = $state<{ group: number; bank: number } | null>(null);
   const place = $derived(picked ?? { group: (loc?.group ?? 1) - 1, bank: (loc?.bank ?? 1) - 1 });
   const aimed = $derived(writeKey.target === null || writeKey.target === app.currentIndex ? null : patchLocation(writeKey.target));
-  const digits = $derived(picked ? `${picked.bank + 1}-` : aimed ? `${aimed.bank}${aimed.patch}` : loc ? `${loc.bank}${loc.patch}${app.dirty ? '.' : ''}` : '--');
+  const digits = $derived(picked ? `${picked.bank + 1}-` : aimed ? patchDigits(writeKey.target!) : loc ? `${patchDigits(app.currentIndex!)}${app.dirty ? '.' : ''}` : '--');
 
   function waveTag(lfo: 1 | 2, i: number) {
     if (i < 6) set(`lfo${lfo}Wave`)(i);
@@ -283,8 +283,7 @@
   const writeTitle = $derived.by(() => {
     if (!writeKey.armed) return 'Write: press twice to store. In between, a patch key chooses another place';
     if (writeKey.target === null) return 'Choose a place with the patch keys';
-    const { group, bank, patch } = patchLocation(writeKey.target);
-    return `Press again to store in ${group}-${bank}-${patch}${writeKey.replaces ? ` and replace ${writeKey.replaces}` : ''}`;
+    return `Press again to store in ${patchNumber(writeKey.target)}${writeKey.replaces ? ` and replace ${writeKey.replaces}` : ''}`;
   });
 
   // The three orange keys run whichever of the arpeggiator, sequencer or pattern the page selects.

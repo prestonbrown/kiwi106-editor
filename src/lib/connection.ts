@@ -1,5 +1,7 @@
 // Which link between the computer and the synth is working, and what to say when one is not.
 
+import { inDesktopApp } from './midi/ports';
+
 export type MidiAccess = 'unasked' | 'ready' | 'refused' | 'unavailable';
 export type LightState = 'off' | 'ok' | 'wait' | 'bad';
 
@@ -64,7 +66,7 @@ export const PROBLEMS = {
 
 /** True in a browser that has no Web MIDI; the desktop app has its own. */
 export function lacksMidi(scope: object = globalThis, nav: object | undefined = globalThis.navigator): boolean {
-  return !('isTauri' in scope) && !!nav && !('requestMIDIAccess' in nav);
+  return !inDesktopApp(scope) && !!nav && !('requestMIDIAccess' in nav);
 }
 
 /** Why the computer's MIDI ports could not be opened. */

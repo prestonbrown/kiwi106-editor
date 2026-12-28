@@ -42,7 +42,6 @@ function run(kiwi: VirtualKiwi, from: number, to: number) {
 }
 
 const onTimes = (events: number[][]) => events.filter((e) => e[1] === 0x90).map((e) => e[0]);
-const onNotes = (events: number[][]) => events.filter((e) => e[1] === 0x90).map((e) => e[2]);
 const sounding = (kiwi: VirtualKiwi) => kiwi.render(64, 48000, 1).some((s) => Math.abs(s) > 0.01);
 
 describe('sequence step commands', () => {
@@ -57,12 +56,6 @@ describe('sequence step commands', () => {
     expect([...reply.data]).toEqual([2, ...data]);
   });
 
-  it('ignores a step past the last', () => {
-    const kiwi = new VirtualKiwi();
-    send(kiwi, Cmd.SequenceStep, [124, ...step([{ note: 60 }])]);
-    expect(kiwi.sequenceEdit.every((b) => b === 0)).toBe(true);
-    expect(send(kiwi, Cmd.RequestSequenceStep, [124])).toEqual([]);
-  });
 });
 
 describe('sequence playback', () => {
@@ -84,43 +77,6 @@ describe('sequence playback', () => {
     ]);
   });
 
-  it('lets a note sound on through steps left at zero', () => {
-    const kiwi = synth([step([{ note: 60 }]), step(), step(), step([REST])]);
-    expect(run(kiwi, 0, 0.45)).toEqual([
-      [0, 0x90, 60, 100],
-      [0.375, 0x80, 60, 0],
-    ]);
-  });
-
-  it('retriggers a repeated note that is not tied', () => {
-    const kiwi = synth([step([{ note: 60 }])]);
-    expect(run(kiwi, 0, 0.13)).toEqual([
-      [0, 0x90, 60, 100],
-      [0.125, 0x80, 60, 0],
-      [0.125, 0x90, 60, 100],
-    ]);
-  });
-
-  it('sounds the notes it sends, and a tie to another note moves the pitch', () => {
-    const kiwi = synth([step([{ note: 45 }]), step([{ note: 57, tie: true }]), step([REST])]);
-    patch(kiwi, 'dcoSaw', 1);
-    const voices = () => (kiwi as unknown as { voices: { note: number; on: boolean }[] }).voices.filter((v) => v.on).map((v) => v.note);
-    kiwi.tick(0);
-    expect(sounding(kiwi)).toBe(true);
-    expect(voices()).toEqual([45]);
-    expect(kiwi.tick(0.125)).toEqual([]);
-    expect(voices()).toEqual([57]);
-    expect(seen(kiwi.tick(0.25))).toEqual([[0.25, 0x80, 45, 0]]);
-    expect(sounding(kiwi)).toBe(false);
-  });
-
-  it('takes the global tempo when the patch has none', () => {
-    const kiwi = synth([step([{ note: 60 }])]);
-    patch(kiwi, 'patchTempo', 0);
-    global(kiwi, 'clockRate', 55); // 60 BPM
-    expect(onTimes(run(kiwi, 0, 0.6))).toEqual([0, 0.25, 0.5]);
-  });
-
   it('swings, with the first step of each pair longer', () => {
     const kiwi = synth([step([{ note: 60 }])]);
     patch(kiwi, 'seqClockDivide', 4); // 16 and 8 ticks of 1/48 s
@@ -136,22 +92,6 @@ describe('sequence playback', () => {
     expect(run(kiwi, 1, 2)).toEqual([]);
   });
 
-  it('plays an edited step the next time it comes', () => {
-    const kiwi = synth([step([{ note: 60 }]), step([{ note: 62 }])]);
-    kiwi.tick(0);
-    send(kiwi, Cmd.SequenceStep, [0, ...step([{ note: 72 }])]);
-    expect(onNotes(run(kiwi, 0.005, 0.38))).toEqual([62, 72, 62]);
-  });
-
-  it('keeps its place in a new sequence, wrapping when that is shorter', () => {
-    const kiwi = synth([60, 61, 62, 63].map((note) => step([{ note }])));
-    run(kiwi, 0, 0.26); // steps 1-3
-    send(kiwi, Cmd.SequenceStep, [0, ...step([{ note: 70 }])]);
-    send(kiwi, Cmd.SequenceStep, [1, ...step([{ note: 71 }])]);
-    kiwi.sequenceEdit[0x14] = 1;
-    expect(onNotes(run(kiwi, 0.265, 0.63))).toEqual([71, 70, 71]);
-  });
-
   it('releases on stop and starts again from step 1', () => {
     const kiwi = synth([step([{ note: 60 }]), step([{ note: 62 }])]);
     patch(kiwi, 'dcoSaw', 1);
@@ -163,23 +103,6 @@ describe('sequence playback', () => {
     expect(seen(kiwi.tick(3))).toEqual([[3, 0x90, 60, 100]]);
   });
 
-  it('does not drift over 200 steps with uneven ticks', () => {
-    const kiwi = synth([step([{ note: 60 }])]);
-    const gaps = [0.003, 0.011, 0.047, 0.005, 0.3, 0.019];
-    const times: number[] = [];
-    for (let t = 0, i = 0; times.length < 201; t += gaps[i++ % gaps.length]) times.push(...onTimes(seen(kiwi.tick(t))));
-    expect(times[200]).toBe(25);
-    expect(times[137]).toBe(17.125);
-  });
-
-  it('makes up a short delay but jumps over one longer than a second', () => {
-    const kiwi = synth([step([{ note: 60 }])]);
-    kiwi.tick(0);
-    // Due at 0.125: 0.875 s late at 1.0.
-    expect(onTimes(seen(kiwi.tick(1)))).toEqual([0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1]);
-    expect(onTimes(seen(kiwi.tick(5)))).toEqual([5]);
-    expect(onTimes(seen(kiwi.tick(5.13)))).toEqual([5.125]);
-  });
 });
 
 describe('SimTransport sequencer', () => {

@@ -1,6 +1,7 @@
 // Undo, the A/B pair and the marks for changed settings, over the shared edit buffer.
 // Everything reaches the synth one setting at a time, the same way as a fader move.
 
+import { sameBytes } from '../../midi/slotNames';
 import { getParam, PATCH_PARAMS } from '../../protocol/patch';
 import { app, type LeftSound } from '../../state.svelte';
 import { def, max, set, val } from '../patchValues.svelte';
@@ -9,8 +10,6 @@ import { type Change, History, type Values } from './history';
 
 export type Side = 'a' | 'b';
 const other = (s: Side): Side => (s === 'a' ? 'b' : 'a');
-
-const same = (a: Uint8Array, b: Uint8Array) => a.every((x, i) => x === b[i]);
 
 /** A sound left with unsaved edits, and everything needed to go on editing it. */
 interface Kept {
@@ -116,7 +115,10 @@ class Session {
     ({ loaded: this.loaded, original: this.original, loadedDirty: this.loadedDirty, parked: this.parked, side: this.side, histories: this.histories } = next);
     this.buffer = next.bytes.slice();
     this.seen = next.bytes.slice();
-    app.restoreSound(this.buffer, next.index, next.dirty);
+    // The patch may have been moved to another slot since, and WRITE must not take what is there now for it.
+    const there = next.index === null ? null : app.library.patches[next.index];
+    const moved = there && !next.loadedDirty && !sameBytes(there, next.loaded);
+    app.restoreSound(this.buffer, moved ? null : next.index, next.dirty);
   }
 
   get canUndo(): boolean {
@@ -167,14 +169,14 @@ class Session {
   private settle(): void {
     const parked = this.parked;
     // A side nobody has changed is only the sound as it was loaded, which is nothing to lose.
-    if (parked && !same(parked, this.loaded) && !same(parked, this.original)) app.dirty = true;
+    if (parked && !sameBytes(parked, this.loaded) && !sameBytes(parked, this.original)) app.dirty = true;
     else if (this.isAsLoaded()) app.dirty = this.loadedDirty;
   }
 
   /** Back at the loaded sound, name included, with nothing else stored over its patch since. */
   private isAsLoaded(): boolean {
-    const kept = app.currentIndex === null ? null : app.library[app.currentIndex];
-    return same(app.editBuffer, this.loaded) && (!kept || same(app.editBuffer, kept));
+    const kept = app.currentIndex === null ? null : app.library.patches[app.currentIndex];
+    return sameBytes(app.editBuffer, this.loaded) && (!kept || sameBytes(app.editBuffer, kept));
   }
 
   undo(): void {

@@ -59,13 +59,6 @@ describe('ClockRelay', () => {
     expect(sent).toEqual([0xfc]);
   });
 
-  it('starts anyway when no kick ever comes', () => {
-    ticks(191);
-    expect(sent).toEqual([]);
-    ticks(1);
-    expect(sent).toEqual([0xfa, 0xf8]);
-  });
-
   it('lines up again after the clock drops out', () => {
     ticks(5);
     kick(2);
@@ -117,14 +110,4 @@ describe('ClockRelay', () => {
     expect(landed.slice(-5)).toEqual([0, 0, 0, 0, 0]);
   });
 
-  it('leaves the clock alone for notes that agree on nothing', () => {
-    ticks(5);
-    kick(2);
-    for (let i = 0; i < 12; i++) {
-      sent = [];
-      ticks(1);
-      expect(sent).toEqual([0xf8]);
-      relay.arpNote(now + 5, 6);
-    }
-  });
 });

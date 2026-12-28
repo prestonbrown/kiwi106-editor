@@ -1,5 +1,6 @@
 // Runs the six-voice test on the connected synth and keeps the last result.
 
+import { readSaved } from '../saved';
 import { app } from '../state.svelte';
 import { audioIn } from './audio.svelte';
 import { levelDb, pitchHz } from './signal';
@@ -26,7 +27,7 @@ class VoiceTest {
   /** Note of the round now playing, from 1. */
   count = $state(1);
   error = $state('');
-  last = $state.raw<Saved | null>(JSON.parse(localStorage.getItem(RESULT_KEY) ?? 'null'));
+  last = $state.raw<Saved | null>(readSaved<Saved | null>(RESULT_KEY, null));
   private stopping = false;
 
   stop(): void {

@@ -30,15 +30,19 @@ People keep years of sounds in these machines. A careless message can lose them.
 
 - `src/lib/protocol/`: bytes to values and back. No MIDI ports and no UI. SysEx offsets belong here only.
 - `src/lib/midi/`: ports, `KiwiClient` (one request at a time), backup and restore, and the virtual synth.
-- `src/lib/state.svelte.ts`: the connection, the sound on screen, and who may use the synth when.
-- `src/lib/seq/`: sequences. `notes.ts` is pure logic. `editor.svelte.ts` sends the edits and follows the playing step.
+- `src/lib/state.svelte.ts`: the connection, the sound on screen, and who may use the synth when. Keep other jobs out of it:
+  `clockFollower.svelte.ts`, `liveNotes.ts` and `log.svelte.ts` get what they need from it through a small interface.
+- `src/lib/seq/`: sequences and patterns. `notes.ts`, `playhead.ts` and `gridDrag.ts` are pure logic. `SequenceDoc` and
+  `PatternDoc` know what the synth has and what is unsaved. `stepPlayer` sends each step's settings, `stepRecorder` takes
+  keys. `editor.svelte.ts` ties them together, with undo.
 - `src/lib/ui/panel/`: controls drawn like the hardware. `ui/modern/`: the Modern view. `ui/sequence/`: the Sequence page.
 - `src-tauri/`: the desktop app and its MIDI ports.
 - `plugin/`: the VST3 and AU, in C++ with JUCE. It shows the same built editor in its window.
 
 ## Code
 
-- One rule lives in one function. Look for a helper before writing one: `Confirm`, `saveFile`, `patchValues`, `HeldKeys`, `WriteKey`.
+- One rule lives in one function. Decisions go in plain functions or small classes, not in components. Look for
+  a helper before writing one: `Confirm`, `saveFile`, `patchValues`, `HeldKeys`, `WriteKey`.
 - Every message the editor sends also works on `VirtualKiwi`, so the demo and the tests behave like the synth.
 - Comments say what the code does now, and why. History belongs in commit messages.
 - CSS classes start with the name of their component. Colors and layers come from the variables in `app.css`.
@@ -59,7 +63,13 @@ People keep years of sounds in these machines. A careless message can lose them.
 ## Tests
 
 - `npm test` and `npm run check` must pass.
-- Test what a user would notice. A test is worth keeping if breaking the code breaks it.
+- The tests may be at most 35% of the size of the app. `npm test` fails above that, here and on GitHub. Do not raise the limit:
+  cut or merge the tests that matter least.
+- Test what hurts when it breaks: lost or overwritten sounds, wrong bytes to the synth, files that cannot be read back, stuck
+  notes, a song that opens with the wrong sound.
+- Do not test looks, animation, wording, layout, timing nobody would notice, or the demo synth for its own sake.
+- A fix gets no test by default. Add one if it covers something from the list above or a bug that came back, and prefer a
+  change to a test that exists. A refactor adds none.
 - Look at a changed page at 1600, 1024 and 390 pixels wide. Try mouse, touch and keyboard.
 - Mute the browser in automated tests.
 

@@ -3,7 +3,7 @@
 
 import { PATCH_COUNT, PATCH_SIZE, patchAddress, PATCHES_PER_BANK } from './patch';
 import { SEQUENCE_HEADER } from './sequence';
-import { buildMessage, Cmd, parseMessage, splitSysex } from './sysex';
+import { buildMessage, Cmd, concatBytes, parseMessage, splitSysex } from './sysex';
 
 export interface FilePatch {
   /** Memory index from the file, or null for an edit-buffer dump. */
@@ -39,13 +39,7 @@ export function parseSyx(bytes: Uint8Array): ParsedSyx {
 
 export function buildSyx(entries: { index: number; data: Uint8Array }[], deviceId = 0): Uint8Array {
   const msgs = entries.map((e) => buildMessage(deviceId, Cmd.Patch, [...patchAddress(e.index), ...e.data]));
-  const out = new Uint8Array(msgs.reduce((n, m) => n + m.length, 0));
-  let o = 0;
-  for (const m of msgs) {
-    out.set(m, o);
-    o += m.length;
-  }
-  return out;
+  return concatBytes(msgs);
 }
 
 export function buildEditBufferSyx(patch: Uint8Array, deviceId = 0): Uint8Array {

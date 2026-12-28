@@ -12,11 +12,17 @@
 
   // The patch name in red LED text, editable, with a light for unsaved changes.
   const name = $derived((app.rev, getPatchName(app.editBuffer)));
+
+  function rename(field: HTMLInputElement): void {
+    app.setPatchName(field.value);
+    // The name as the synth can show it, also when that is the name it had.
+    field.value = getPatchName(app.editBuffer);
+  }
 </script>
 
 <!-- The overlay's class is repeated here: the folded layouts show the name outside the panel. -->
 <div class={['nameplate', { 'is-jupiter': layout.jupiter, 'is-bare': bare }]}>
-  <input class="nameplate-text kp-lcd" type="text" maxlength="20" value={name} aria-label="Patch name" spellcheck="false" onchange={(e) => app.setPatchName(e.currentTarget.value)} />
+  <input class="nameplate-text kp-lcd" type="text" maxlength="20" value={name} aria-label="Patch name" spellcheck="false" onchange={(e) => rename(e.currentTarget)} />
   <span class={['nameplate-edited', { 'is-on': app.dirty }]}><Led on={app.dirty} /> EDITED</span>
 </div>
 

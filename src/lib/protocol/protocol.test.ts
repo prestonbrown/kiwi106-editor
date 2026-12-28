@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { bankFile } from '../../test/fixtures';
 import { GLOBAL_PARAMS, GLOBAL_SIZE } from './global';
-import { getParam, getPatchName, PATCH_PARAM_BY_ID, PATCH_PARAMS, PATCH_SIZE, paramMax, paramMessageData, type ParamDef, patchLocation, setParam } from './patch';
+import { getParam, PATCH_PARAM_BY_ID, PATCH_PARAMS, PATCH_SIZE, paramMax, paramMessageData, type ParamDef, patchDigits, patchLocation, patchNumber, patchWords, setParam } from './patch';
 import { decodePattern, decodeSequence, encodePattern, encodeSequence, PATTERN_SIZE, SEQUENCE_SIZE, type SeqStep } from './sequence';
-import { buildMessage, Cmd, decodeU12, encodeU12, parseInquiryReply, parseMessage, splitSysex } from './sysex';
+import { buildMessage, Cmd, decodeAscii, decodeU12, encodeAscii, encodeU12, parseInquiryReply, parseMessage, splitSysex } from './sysex';
 
 const bank = splitSysex(bankFile());
 
@@ -175,5 +175,20 @@ describe('sequences', () => {
     const full = encodeSequence({ name: '', steps: Array.from({ length: 100 }, () => step(50)), raw: new Uint8Array(SEQUENCE_SIZE) });
     const short = full.slice(0, 892);
     expect(decodeSequence(short).steps).toHaveLength(Math.floor((892 - 0x2f) / 13));
+  });
+});
+
+describe('names', () => {
+  it('lose their accents, and keep a question mark for each character left over', () => {
+    const out = new Uint8Array(12);
+    encodeAscii(out, 0, 12, 'Ångström 🎹ø');
+    expect(decodeAscii(out, 0, 12)).toBe('Angstrom ??');
+  });
+});
+
+describe('patch numbers as text', () => {
+  it('writes group, then bank and patch as the synth displays them', () => {
+    expect([patchNumber(0), patchNumber(64 + 8 * 2 + 4), patchDigits(64 + 8 * 2 + 4)]).toEqual(['1-11', '2-35', '35']);
+    expect(patchWords(511)).toBe('group 8, bank 8, patch 8');
   });
 });

@@ -1,4 +1,4 @@
-import { inPlugin } from '../midi/ports';
+import { inDesktopApp, inPlugin } from '../midi/ports';
 
 const REVOKE_AFTER_MS = 60_000;
 
@@ -20,7 +20,7 @@ export async function saveFile(bytes: Uint8Array, name: string): Promise<string>
     const path = await saveInPlugin(bytes, name);
     return path ? `Saved: ${path}` : 'Not saved: canceled';
   }
-  if (!('isTauri' in globalThis)) {
+  if (!inDesktopApp()) {
     download(bytes, name);
     return `Sent to your downloads: ${name}`;
   }

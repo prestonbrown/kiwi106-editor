@@ -3,19 +3,18 @@
 
 import { readSurely, verifiedWrite, whyNotStored } from '../midi/backup';
 import type { KiwiClient } from '../midi/client';
-import { sameBytes, type SlotKind } from '../midi/slotNames';
+import type { SlotKind } from '../midi/slotNames';
 import { GLOBAL_PARAM_BY_ID } from '../protocol/global';
-import { getParam, PATCH_PARAM_BY_ID } from '../protocol/patch';
-import {
-  decodePattern, decodeSequence, encodePattern, encodeSequence, encodeStep, MAX_STEPS, NOTE_MAX, NOTE_MIN, PATTERN_SECTIONS, type Pattern,
-  SEQUENCE_SIZE, type SeqStep, STEP_SIZE,
-} from '../protocol/sequence';
-import { noteName } from '../noteNames';
-import { stepMs } from '../protocol/timing';
+import { getParam } from '../protocol/patch';
+import { MAX_STEPS, type Pattern } from '../protocol/sequence';
 import { app, type LoadedSlots } from '../state.svelte';
-import { change, changedSteps, cut, DEFAULT_LEVEL, double, type Edited, end, move, type Note, type Notes, notesFromSteps, place, resize, reverse, setLevel, stepsFromNotes, without } from './notes';
-import { Playhead } from './playhead';
-import { fingerprint, keep, put, rearrange, recall, type StepSettings, usedSettings, valuesFor } from './stepSettings';
+import { change, cut, double, type Edited, end, move, type Note, type Notes, place, resize, reverse, setLevel, without } from './notes';
+import { StepPlayer } from './stepPlayer.svelte';
+import { StepRecorder } from './stepRecorder.svelte';
+import { PatternDoc } from './patternDoc.svelte';
+import { SequenceDoc } from './sequenceDoc.svelte';
+import type { SlotDoc } from './slotDoc';
+import { put, rearrange, type StepSettings } from './stepSettings';
 
 /** What undo goes back to. */
 interface Snapshot {
@@ -26,37 +25,17 @@ interface Snapshot {
   pattern: Pattern;
 }
 
-const NEW_LENGTH = 16;
 const UNDO_MAX = 200;
-/** With more steps than this to change, the whole sequence is quicker on the cable. */
-const STEPS_AT_ONCE = 30;
-const TICK_MS = 8;
-/** A step's settings go out this long before it, or this share of a short step. */
-const LEAD_MS = 60;
-const LEAD_SHARE = 0.35;
-/** Time one setting takes on the cable. */
-const MESSAGE_MS = 4;
-const KEEP_MS = 400;
 const PREVIEW_MS = 180;
 
 const TOO_LONG = `${MAX_STEPS} steps is the most a sequence can have.`;
 const FULL = 'Six notes is the most one step can hold.';
 const SEQ_CHANNEL = GLOBAL_PARAM_BY_ID.get('seqChannelOut')!;
-const patchValue = (id: string) => getParam(app.editBuffer, PATCH_PARAM_BY_ID.get(id)!);
-const emptyPattern = (): Pattern => ({ name: '', sections: Array(PATTERN_SECTIONS).fill(true), length: PATTERN_SECTIONS });
 
 export class SequenceEditor {
-  notes = $state.raw<Note[]>([]);
-  length = $state(NEW_LENGTH);
-  name = $state('');
-  settings = $state.raw<StepSettings>({});
+  private readonly sequenceDoc = new SequenceDoc();
+  private readonly patternDoc = new PatternDoc();
   selection = $state.raw<ReadonlySet<Note>>(new Set());
-  /** Slot it was opened from or stored in, from 0. Null when read from the synth's memory: that does not say. */
-  slot = $state<number | null>(null);
-  dirty = $state(false);
-  pattern = $state.raw<Pattern>(emptyPattern());
-  patternSlot = $state<number | null>(null);
-  patternDirty = $state(false);
   /** The synth's memory has been read. */
   ready = $state(false);
   /** A slot is being opened or stored. */
@@ -64,22 +43,16 @@ export class SequenceEditor {
   message = $state('');
   /** Counts the sequences put on screen, as opposed to edits of one. */
   opened = $state(0);
-  /** The step the synth is playing. */
-  playStep = $state<number | null>(null);
-  recording = $state(false);
-  /** Where the next recorded notes go. */
-  cursor = $state(0);
   copied = $state.raw<Note[]>([]);
 
   private undone = $state.raw<Snapshot[]>([]);
   private done = $state.raw<Snapshot[]>([]);
   private gesture: number | null = null;
-  private raw: Uint8Array = new Uint8Array(SEQUENCE_SIZE);
-  /** What the synth's memory holds, as far as it has been sent; null when something else may be in it. */
-  private held: SeqStep[] | null = null;
-  private heldName = '';
-  private patternUnsent = false;
   private client: KiwiClient | null = null;
+  /** Which synth that is. */
+  private synth = '';
+  /** Once the sequence has been read, later connections are followed with the page closed too. */
+  private following: (() => void) | undefined;
   /** The connection edits are being sent on, and the end of it. */
   private sendingTo: KiwiClient | null = null;
   private sent: Promise<void> = Promise.resolve();
@@ -87,27 +60,77 @@ export class SequenceEditor {
   private opening = false;
   private reading = false;
   private readAgain = false;
-  private readonly head = new Playhead(() => this.held ?? [], (step) => this.stepMs(step));
-  private timer: ReturnType<typeof setInterval> | undefined;
-  private preparedAt = -Infinity;
-  /** Step settings have gone to the synth since they were last put back. */
-  private used = false;
-  private keeping: ReturnType<typeof setTimeout> | undefined;
-  /** What the settings of the unstored state are kept under. */
-  private unstoredKey: string | null = null;
-  /** The same for the sequence as opened or stored, which stays. */
-  private storedKey: string | null = null;
-  private keysDown = new Set<number>();
-  private chord: number[] = [];
+  private readonly player = new StepPlayer(
+    () => this.sequenceDoc.held,
+    () => this.settings,
+  );
+  private readonly recorder = new StepRecorder(this);
 
   constructor() {
     app.onSynthNote((note, on, at, channel) => this.heard(note, on, at, channel));
     app.onSlotsLoaded((loaded) => this.memoryReplaced(loaded));
   }
 
+  /** The sequence or the pattern, for what can be done with either: opening, storing, its slot. */
+  doc(kind: SlotKind): SlotDoc {
+    return kind === 'sequence' ? this.sequenceDoc : this.patternDoc;
+  }
+
+  get notes(): Note[] {
+    return this.sequenceDoc.notes;
+  }
+
+  get length(): number {
+    return this.sequenceDoc.length;
+  }
+
+  get name(): string {
+    return this.sequenceDoc.name;
+  }
+
+  get settings(): StepSettings {
+    return this.sequenceDoc.settings;
+  }
+
+  get pattern(): Pattern {
+    return this.patternDoc.pattern;
+  }
+
+  get slot(): number | null {
+    return this.sequenceDoc.slot;
+  }
+
+  get dirty(): boolean {
+    return this.sequenceDoc.dirty;
+  }
+
+  get patternSlot(): number | null {
+    return this.patternDoc.slot;
+  }
+
+  get patternDirty(): boolean {
+    return this.patternDoc.dirty;
+  }
+
   get playing(): boolean {
-    void app.rev;
-    return patchValue('seqEnable') === 1;
+    return this.player.playing;
+  }
+
+  get playStep(): number | null {
+    return this.player.playStep;
+  }
+
+  get recording(): boolean {
+    return this.recorder.recording;
+  }
+
+  /** Where the next recorded notes go. */
+  get cursor(): number {
+    return this.recorder.cursor;
+  }
+
+  set cursor(step: number) {
+    this.recorder.cursor = step;
   }
 
   get canUndo(): boolean {
@@ -122,32 +145,36 @@ export class SequenceEditor {
     return app.bpm;
   }
 
-  stepMs(step: number): number {
-    return stepMs(patchValue('seqClockDivide'), this.bpm, step);
-  }
-
   // ---- The synth's memory -------------------------------------------------------------------
 
   /** Reads the synth's memory for a new connection. Edits not stored yet are sent to it instead. */
   async connect(): Promise<void> {
+    this.following ??= app.onConnected(() => this.connected());
     const client = app.client;
     if (client === this.client) return;
     this.client = client;
-    this.held = null;
+    if (client) this.synth = app.synthKey();
+    this.sequenceDoc.forget();
     // The slot was another synth's, for all that is known.
-    this.slot = this.patternSlot = null;
-    this.stopWatching();
+    this.sequenceDoc.slot = this.patternDoc.slot = null;
+    this.player.stopWatching();
     if (!client) return void (this.ready = this.dirty || this.patternDirty);
-    this.watch();
+    this.player.watch();
     await this.readMemory();
+  }
+
+  /** The same synth is back, perhaps with the page closed. Another one's memory waits until the page is opened. */
+  private connected(): void {
+    if (app.synthKey() === this.synth) void this.connect();
+    else if (app.client !== this.client) this.player.stopWatching();
   }
 
   /** Something else was loaded over what is on screen: with `loaded`, or not known with what. */
   private memoryReplaced(loaded: LoadedSlots | null): void {
     if (!this.client || app.client !== this.client) return;
     if (loaded) {
-      if (loaded.sequence) this.adopt(loaded.sequence, null);
-      if (loaded.pattern) this.adoptPattern(loaded.pattern, null);
+      if (loaded.sequence) this.adopt('sequence', loaded.sequence, null);
+      if (loaded.pattern) this.adopt('pattern', loaded.pattern, null);
       return;
     }
     if (!this.opening) void this.readMemory();
@@ -160,22 +187,19 @@ export class SequenceEditor {
     try {
       do {
         this.readAgain = false;
-        const before = this.held;
+        const before = this.sequenceDoc.held;
         // An edit made during the read has to send everything.
-        this.held = null;
-        if (this.patternDirty) this.patternUnsent = true;
+        this.sequenceDoc.forget();
+        this.patternDoc.forget();
         if (this.dirty || this.patternDirty) void this.flush();
         if (this.dirty && this.patternDirty) continue;
         const client = this.client;
         const pattern = this.pattern;
-        const read = await app.slotTransfer(async (c) => ({ sequence: this.dirty ? null : await c.getSequenceEditBuffer(), pattern: this.patternDirty ? null : await c.getPatternEditBuffer() }));
-        if (!read || this.client !== client) continue;
-        if (read.sequence && !this.dirty) {
-          const same = before && this.ready && sameBytes(read.sequence, encodeSequence({ name: this.name, steps: before, raw: this.raw }));
-          if (same) this.held = before;
-          else this.adopt(read.sequence, null);
-        }
-        if (read.pattern && !this.patternDirty && !(this.ready && sameBytes(read.pattern, encodePattern(pattern)))) this.adoptPattern(read.pattern, null);
+        const done = await app.slotTransfer(async (c) => ({ sequence: this.dirty ? null : await c.getSequenceEditBuffer(), pattern: this.patternDirty ? null : await c.getPatternEditBuffer() }));
+        if (!done || this.client !== client) continue;
+        const read = done.value;
+        if (read.sequence && !this.dirty && !(this.ready && this.sequenceDoc.stillHolds(read.sequence, before))) this.adopt('sequence', read.sequence, null);
+        if (read.pattern && !this.patternDirty && !(this.ready && this.patternDoc.stillHolds(read.pattern, pattern))) this.adopt('pattern', read.pattern, null);
         this.ready = true;
       } while (this.readAgain);
     } catch (e) {
@@ -185,39 +209,24 @@ export class SequenceEditor {
     }
   }
 
-  private adopt(data: Uint8Array, slot: number | null): void {
-    this.keepNow();
-    const { name, steps, raw } = decodeSequence(data);
-    this.raw = raw;
-    this.held = steps;
-    this.heldName = this.name = name;
-    this.notes = notesFromSteps(steps);
-    // A slot never written to holds one silent step.
-    this.length = this.notes.length || steps.length > 1 ? steps.length : NEW_LENGTH;
-    this.storedKey = fingerprint(stepsFromNotes(this.notes, this.length));
-    this.unstoredKey = null;
-    this.settings = recall(this.storedKey);
-    this.slot = slot;
-    this.dirty = false;
+  /** Puts another sequence or pattern on screen, from the synth's memory. */
+  private adopt(kind: SlotKind, data: Uint8Array, slot: number | null): void {
+    this.doc(kind).adopt(data, slot);
+    if (kind === 'pattern') {
+      // Undo goes on with the sequence and leaves this pattern alone.
+      const { pattern } = this;
+      this.done = this.done.map((d) => ({ ...d, pattern }));
+      this.undone = this.undone.map((d) => ({ ...d, pattern }));
+      return;
+    }
     this.selection = new Set();
     this.done = this.undone = [];
     this.cursor = 0;
     this.opened++;
-    this.head.reset();
+    this.player.lost();
   }
 
-  private adoptPattern(data: Uint8Array, slot: number | null): void {
-    // A slot never written to is all zeros.
-    this.pattern = data.some((b) => b) ? decodePattern(data) : emptyPattern();
-    this.patternSlot = slot;
-    this.patternDirty = this.patternUnsent = false;
-    // Undo goes on with the sequence and leaves this pattern alone.
-    const { pattern } = this;
-    this.done = this.done.map((d) => ({ ...d, pattern }));
-    this.undone = this.undone.map((d) => ({ ...d, pattern }));
-  }
-
-  /** Sends what the synth does not have yet: single steps where that is enough, else the whole sequence. */
+  /** Sends what the synth does not have yet. */
   private flush(): Promise<void> {
     const client = this.client;
     if (!client || app.client !== client || this.opening || this.sendingTo === client) return this.sent;
@@ -234,32 +243,11 @@ export class SequenceEditor {
 
   private async sendAll(client: KiwiClient): Promise<void> {
     while (app.client === client && !this.opening) {
-      if (this.patternUnsent) {
-        this.patternUnsent = false;
-        await app.slotTransfer((c) => c.sendPatternEditBuffer(encodePattern(this.pattern)));
-        continue;
-      }
-      if (!this.dirty) return;
-      const { held, name } = this;
-      const steps = stepsFromNotes(this.notes, this.length);
-      const changed = held ? changedSteps(held, steps) : [];
-      if (!held || steps.length !== held.length || name !== this.heldName || changed.length > STEPS_AT_ONCE) {
-        this.held = steps;
-        this.heldName = name;
-        const sent = await app.slotTransfer(async (c) => (await c.sendSequenceEditBuffer(encodeSequence({ name, steps, raw: this.raw })), true));
-        if (sent) continue;
-        if (this.held === steps) this.held = held;
-        return;
-      }
-      if (!changed.length) return;
-      const step = changed[0];
-      const bytes = new Uint8Array(STEP_SIZE);
-      encodeStep(steps[step], bytes, 0);
-      const now = held.with(step, steps[step]);
-      this.held = now;
-      const sent = await app.slotTransfer(async (c) => (await c.setSequenceStep(step, bytes), true));
-      if (sent) continue;
-      if (this.held === now) this.held = held;
+      const next = this.patternDoc.next() ?? this.sequenceDoc.next();
+      if (!next) return;
+      const ran = await app.slotTransfer((c) => next.run(c));
+      if (ran || !next.missed) continue;
+      next.missed();
       return;
     }
   }
@@ -270,17 +258,16 @@ export class SequenceEditor {
       try {
         // A step still on its way belongs to the sequence that is going.
         await this.sent;
-        const data = await app.slotTransfer((c) => readSurely(c, kind, slot));
-        if (data === undefined) return;
+        const read = await app.slotTransfer((c) => readSurely(c, kind, slot));
+        if (!read) return;
+        const data = read.value;
         if (!data) throw new Error(`Slot ${slot + 1} did not arrive whole. Open it again.`);
-        if (kind === 'sequence') {
-          this.adopt(data, slot);
-          if (this.playing) this.head.start();
-        } else this.adoptPattern(data, slot);
-        app.slotStored(kind, slot, kind === 'sequence' ? this.name : this.pattern.name);
+        this.adopt(kind, data, slot);
+        if (kind === 'sequence') this.player.restart();
+        app.slotStored(kind, slot, this.doc(kind).name);
       } catch (e) {
         // The read may have loaded the slot all the same.
-        this.held = null;
+        this.sequenceDoc.forget();
         throw e;
       } finally {
         this.opening = false;
@@ -293,30 +280,23 @@ export class SequenceEditor {
   async store(kind: SlotKind, slot: number): Promise<boolean> {
     let stored = false;
     await this.whileBusy(async () => {
-      const { name, notes, length, pattern } = this;
-      const steps = stepsFromNotes(notes, length);
-      const data = kind === 'sequence' ? encodeSequence({ name, steps, raw: this.raw }) : encodePattern(pattern);
+      const doc = this.doc(kind);
+      const version = doc.version();
       const result = await app.slotTransfer(async (c) => {
-        const written = await verifiedWrite(c, kind, slot, data);
+        const written = await verifiedWrite(c, kind, slot, version.data);
         return { written, why: written.ok ? '' : await whyNotStored(c, written) };
       });
       if (!result) return;
-      const { written, why } = result;
+      const { written, why } = result.value;
       if (!written.ok) {
         // Reading the slot back loaded what it holds.
-        if (kind === 'sequence') [this.dirty, this.held] = [true, null];
-        else this.patternDirty = this.patternUnsent = true;
+        doc.refused();
         void this.flush();
         throw new Error(why);
       }
       stored = true;
-      app.slotStored(kind, slot, kind === 'sequence' ? name : pattern.name);
-      if (kind === 'sequence') {
-        [this.slot, this.held, this.heldName] = [slot, steps, name];
-        this.dirty = this.notes !== notes || this.length !== length || this.name !== name;
-        this.storedKey = fingerprint(steps);
-        this.keepSettings();
-      } else [this.patternSlot, this.patternDirty] = [slot, this.pattern !== pattern];
+      app.slotStored(kind, slot, version.name);
+      version.stored(slot);
       void this.flush();
     });
     return stored;
@@ -354,29 +334,12 @@ export class SequenceEditor {
   }
 
   private show(s: Snapshot): void {
-    const moved = s.notes !== this.notes || s.length !== this.length || s.name !== this.name;
-    if (s.pattern !== this.pattern) [this.pattern, this.patternDirty, this.patternUnsent] = [s.pattern, true, true];
-    ({ notes: this.notes, length: this.length, name: this.name, settings: this.settings } = s);
+    this.patternDoc.show(s.pattern);
+    this.sequenceDoc.show(s);
     const notes = new Set(s.notes);
     this.selection = new Set([...this.selection].filter((n) => notes.has(n)));
     this.cursor = Math.min(this.cursor, s.length);
-    clearTimeout(this.keeping);
-    this.keeping = setTimeout(() => this.keepSettings(), KEEP_MS);
-    if (moved) this.dirty = true;
     void this.flush();
-  }
-
-  /** Under the notes as they are now, in place of the last unstored state. */
-  private keepSettings(): void {
-    clearTimeout(this.keeping);
-    this.keeping = undefined;
-    const key = fingerprint(stepsFromNotes(this.notes, this.length));
-    keep(key, this.settings, this.unstoredKey === key ? null : this.unstoredKey);
-    this.unstoredKey = key === this.storedKey ? null : key;
-  }
-
-  private keepNow(): void {
-    if (this.keeping !== undefined) this.keepSettings();
   }
 
   undo(): void {
@@ -503,118 +466,43 @@ export class SequenceEditor {
     this.apply({ pattern: { ...this.pattern, ...change } }, gesture);
   }
 
-  // ---- Playing ------------------------------------------------------------------------------
+  // ---- Playing and recording ----------------------------------------------------------------
 
   play(on: boolean): void {
     if (!app.client || on === this.playing) return;
-    this.recording = false;
-    if (on) {
-      this.head.start();
-      this.prepare(0);
-    } else {
-      this.head.reset();
-      this.playStep = null;
-    }
-    app.setPatchParam(PATCH_PARAM_BY_ID.get('seqEnable')!, on ? 1 : 0);
-    if (!on) app.setStepValues(new Map());
+    this.recorder.recording = false;
+    this.player.play(on);
   }
 
-  private watch(): void {
-    this.timer ??= setInterval(() => this.tick(performance.now()), TICK_MS);
+  stop(): void {
+    this.play(false);
   }
-
-  private stopWatching(): void {
-    clearInterval(this.timer);
-    this.timer = undefined;
-    this.playStep = null;
-    this.head.reset();
-  }
-
-  private tick(now: number): void {
-    const at = this.playing ? this.head.at(now) : null;
-    if (this.playStep !== (at?.step ?? null)) this.playStep = at?.step ?? null;
-    if (!this.playing) return void (this.used && this.dropSettings());
-    // Nothing goes to the synth in the middle of a job, which has put the sound's own values back.
-    if (!at || app.jobRunning || app.namesProgress !== null) return;
-    const count = usedSettings(this.settings).length;
-    if (!count) return void (this.used && this.dropSettings());
-    const ms = this.stepMs(at.step);
-    const next = at.at + ms;
-    if (now < next - Math.min(LEAD_MS, ms * LEAD_SHARE) - count * MESSAGE_MS || Math.abs(this.preparedAt - next) < ms / 2) return;
-    this.preparedAt = next;
-    this.prepare((at.step + 1) % (this.held?.length ?? 1));
-  }
-
-  /** Gives the synth what a step needs. */
-  private prepare(step: number): void {
-    this.used = usedSettings(this.settings).length > 0;
-    const values = valuesFor(this.settings, step, patchValue);
-    app.setStepValues(new Map([...values].filter(([id, value]) => value !== patchValue(id))));
-  }
-
-  private dropSettings(): void {
-    this.used = false;
-    app.setStepValues(new Map());
-  }
-
-  // ---- Keys ---------------------------------------------------------------------------------
 
   private heard(note: number, on: boolean, at: number, channel: number): void {
     if (this.playing) {
-      if (on && channel === getParam(app.globals, SEQ_CHANNEL)) this.head.heard(note, at);
+      if (on && channel === getParam(app.globals, SEQ_CHANNEL)) this.player.heard(note, at);
     } else if (this.recording) this.key(note, on);
   }
 
   /** A key of the synth or on screen. While recording, keys held together go on one step. */
   key(note: number, on: boolean): void {
-    if (!this.recording) return;
-    if (on) {
-      this.keysDown.add(note);
-      this.chord.push(note);
-      return;
-    }
-    this.keysDown.delete(note);
-    if (this.keysDown.size || !this.chord.length) return;
-    const step = this.cursor;
-    const notes = [...new Set(this.chord)].map((n): Note => ({ step, note: n, length: 1, level: DEFAULT_LEVEL, slide: false }));
-    this.chord = [];
-    if (notes.some((n) => n.note < NOTE_MIN || n.note > NOTE_MAX)) return void (this.message = `The sequencer plays ${noteName(NOTE_MIN)} to ${noteName(NOTE_MAX)}.`);
-    // A step recorded again starts over.
-    if (this.edit(place(this.emptied(step), notes), notes)) this.cursor = Math.min(MAX_STEPS, step + 1);
-    if (this.cursor >= MAX_STEPS) this.recording = false;
+    this.recorder.key(note, on);
   }
 
   record(on: boolean): void {
-    if (on) {
-      this.play(false);
-      const chosen = [...this.selection].map((n) => n.step);
-      this.cursor = chosen.length ? Math.min(...chosen) : this.cursor >= this.length ? 0 : this.cursor;
-    }
-    this.keysDown.clear();
-    this.chord = [];
-    this.recording = on;
+    this.recorder.record(on);
   }
 
-  /** The notes without what sounds on one step. */
-  private emptied(step: number): Note[] {
-    return this.notes.flatMap((n) => (n.step === step ? [] : n.step < step && end(n) > step ? [{ ...n, length: step - n.step }] : [n]));
-  }
-
-  /** Leaves the step empty and goes on. */
   rest(): void {
-    const step = this.cursor;
-    if (step >= MAX_STEPS) return;
-    this.apply({ notes: this.emptied(step), length: Math.max(this.length, step + 1) });
-    this.cursor = step + 1;
-    if (this.cursor >= MAX_STEPS) this.recording = false;
+    this.recorder.rest();
   }
 
-  /** Holds the notes just recorded for one more step. */
   tie(): void {
-    const last = this.notes.filter((n) => end(n) === this.cursor);
-    if (!last.length || this.cursor >= MAX_STEPS) return;
-    const longer = last.map((n) => ({ ...n, length: n.length + 1 }));
-    if (this.edit(place(without(this.notes, new Set(last)), longer), longer)) this.cursor++;
+    this.recorder.tie();
+  }
+
+  setNotes(notes: Note[], length: number): void {
+    this.apply({ notes, length });
   }
 
   /** Sounds a note being drawn. Not while playing: a key would move the sequence. */

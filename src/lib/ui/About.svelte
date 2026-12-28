@@ -1,9 +1,10 @@
 <script lang="ts">
   import { APP_NAME, LICENSE, LINKS, NOTICE, VERSION } from '../about';
   import { about } from './aboutState.svelte';
+  import { inDesktopApp } from '../midi/ports';
 
   // The desktop app's window opens no other pages, so there the addresses are shown to be copied.
-  const desktop = 'isTauri' in globalThis;
+  const desktop = inDesktopApp();
   const links = [
     { text: 'Report a problem', url: LINKS.problem },
     { text: 'Source code', url: LINKS.source },

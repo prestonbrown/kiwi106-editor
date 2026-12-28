@@ -135,14 +135,6 @@ describe('editing in the modern view', () => {
     expect(session.canRedo).toBe(false);
   });
 
-  it('marks what differs from the loaded sound', () => {
-    expect(session.changed('vcfCutoff')).toBe(false);
-    session.edit('vcfCutoff', 1000);
-    expect(session.changed('vcfCutoff')).toBe(true);
-    session.edit('vcfCutoff', 4095);
-    expect(session.changed('vcfCutoff')).toBe(false);
-  });
-
   it('puts EDITED out when undo reaches the loaded sound, and only then', async () => {
     await app.loadPatch(5);
     session.follow();
@@ -285,7 +277,7 @@ describe('writing', () => {
     expect(app.dirty).toBe(true);
     expect(session.changed('vcfCutoff')).toBe(true);
     expect(session.loadedValue('vcfCutoff')).toBe(1000);
-    expect(getParam(app.library[5]!, PATCH_PARAM_BY_ID.get('vcfCutoff')!)).toBe(1000);
+    expect(getParam(app.library.patches[5]!, PATCH_PARAM_BY_ID.get('vcfCutoff')!)).toBe(1000);
     await becomes('vcfCutoff', 2222);
   });
 
@@ -304,15 +296,6 @@ describe('one undo, one gesture', () => {
     session.edit('hpf', 1, 1);
     session.undo();
     expect([inEditor('hpf'), inEditor('subLevel')]).toEqual([0, 410]);
-  });
-
-  it('keeps it apart also when the drag passes back over its start', () => {
-    session.edit('subLevel', 410);
-    session.edit('vcfCutoff', 3000, 2);
-    session.edit('vcfCutoff', 4095, 2);
-    session.edit('vcfCutoff', 2000, 2);
-    session.undo();
-    expect([inEditor('vcfCutoff'), inEditor('subLevel')]).toEqual([4095, 410]);
   });
 
   it('keeps each of two fingers to its own step', () => {

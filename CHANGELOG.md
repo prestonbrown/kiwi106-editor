@@ -4,6 +4,18 @@ This project follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+## [0.3.0-beta.2] - 2026-12-27
+
+- Library: choose several patches and drag them to swap or copy. Nothing is stored until you press **Write**, and **Undo** steps back.
+- Library: find a patch by name in all 8 groups.
+- Library: two groups side by side, or an opened `.syx` file beside one, to copy patches across.
+- Library: an import can be added while other changes wait. The editor warns before closing with changes not on the synth.
+- Patch numbers read as group, then bank and patch as on the synth: 2-35.
+- Fixed: accented letters in names lose the accent, not the letter: "Café" is stored as "Cafe".
+- Fixed: saved settings that cannot be read no longer stop the page or the connection.
+- Fixed: settings that change from step to step keep changing after a reconnect, without opening the Sequence page again.
+- Fixed: with many settings changing on every step, the last ones could reach the synth after their step had begun.
+
 ## [0.3.0-beta.1] - 2026-12-27
 
 - The editor as a VST3 and AU plugin: play the Kiwi-106 from a track, automate its settings, and keep the sound with the song. The Windows plugin has not been tested with a synth yet.

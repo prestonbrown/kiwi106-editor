@@ -1,5 +1,6 @@
 <script lang="ts">
   import { PROBLEMS } from '../connection';
+  import { inDesktopApp } from '../midi/ports';
   import { app } from '../state.svelte';
   import { about } from './aboutState.svelte';
   import ClockMenu from './ClockMenu.svelte';
@@ -42,7 +43,7 @@
     <ul>
       <li>Leave ports on Any to try every pair, or pick the pair it is cabled to.</li>
       <li>Needs both MIDI cables: synth Out to computer In, and computer Out to synth In.</li>
-      {#if !('isTauri' in globalThis)}<li>The browser asks once to use MIDI. Allow it.</li>{/if}
+      {#if !inDesktopApp()}<li>The browser asks once to use MIDI. Allow it.</li>{/if}
       <li>No answer: check that SysEx is on (Patch 1 (9) on the synth).</li>
       <li>Clock lets a drum machine set the tempo. Keep this page open while you use it.</li>
       <li>The demo synth lets you look around without a Kiwi-106.</li>

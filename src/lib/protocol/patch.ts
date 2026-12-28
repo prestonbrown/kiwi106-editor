@@ -267,6 +267,20 @@ export function patchLocation(index: number): { group: number; bank: number; pat
   };
 }
 
+/** Bank and patch, the two digits on the synth's display: "35". */
+export function patchDigits(index: number): string {
+  const { bank, patch } = patchLocation(index);
+  return `${bank}${patch}`;
+}
+
+/** Group, then the display's digits: "2-35". */
+export const patchNumber = (index: number): string => `${patchLocation(index).group}-${patchDigits(index)}`;
+
+export function patchWords(index: number): string {
+  const { group, bank, patch } = patchLocation(index);
+  return `group ${group}, bank ${bank}, patch ${patch}`;
+}
+
 /** Address bytes ($05/$06): bank 0-3 of 128 patches, then 0-127. */
 export function patchAddress(index: number): [number, number] {
   return [Math.floor(index / PATCHES_PER_BANK), index % PATCHES_PER_BANK];

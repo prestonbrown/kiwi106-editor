@@ -63,7 +63,7 @@ describe('a send that never finishes', () => {
     const stuck = { name: sim.name, send: sim.send.bind(sim), onMessage: sim.onMessage.bind(sim), close: () => sim.close(), drain: () => new Promise<void>(() => {}) };
     const client = new KiwiClient(stuck, { writeGapMs: 0, drainTimeoutMs: 20 });
     await expect(client.sendPatternEditBuffer(new Uint8Array(29))).rejects.toThrow('did not finish');
-    await expect(client.sendRaw(Uint8Array.of(0xf0, 0xf7))).rejects.toThrow('did not finish');
+    await expect(client.sendEditBuffer(new Uint8Array(128))).rejects.toThrow('did not finish');
     await expect(client.getGlobals()).resolves.toHaveLength(32);
   });
 });

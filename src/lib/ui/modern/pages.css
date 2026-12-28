@@ -195,7 +195,7 @@
   box-shadow: var(--mv-glass-shadow);
 }
 
-.mv-page .library-slot.is-selected {
+.mv-page .library-slot.is-selected:not(.is-drop) {
   box-shadow:
     inset 0 0 0 1px var(--mv-orange),
     0 0 12px color-mix(in srgb, var(--mv-orange) 40%, transparent);

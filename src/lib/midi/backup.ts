@@ -6,6 +6,7 @@ import { GLOBAL_PARAM_BY_ID, GLOBAL_SIZE } from '../protocol/global';
 import { getParam, PATCH_PARAM_BY_ID, setParam } from '../protocol/patch';
 import { Cmd } from '../protocol/sysex';
 import { isWhole, type KiwiClient, TimeoutError, TRIES } from './client';
+import { sameBytes } from './slotNames';
 
 /** This many slots in a row without a good reply means the synth is gone, not that one reply was lost. */
 const GIVE_UP_AFTER = 3;
@@ -35,8 +36,6 @@ const readSlot = (client: KiwiClient, kind: StoredKind, index: number) => {
   return readWhole(client, request, address(index), dump, size, timeoutMs);
 };
 
-const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => v === b[i]);
-
 /**
  * A slot as two replies in a row give it; null if they never agree or never come. About one reply in
  * thousands is whole but holds a few wrong values, and SysEx carries no checksum to show it.
@@ -45,7 +44,7 @@ export async function readSurely(client: KiwiClient, kind: StoredKind, index: nu
   let last = await readSlot(client, kind, index);
   for (let attempt = 0; last && attempt < TRIES; attempt++) {
     const again = await readSlot(client, kind, index);
-    if (again && same(again, last)) return again;
+    if (again && sameBytes(again, last)) return again;
     last = again;
   }
   return null;
@@ -128,7 +127,7 @@ function adjustedSettings(sent: Uint8Array, stored: Uint8Array): string[] | null
     setParam(expected, p, now);
     labels.add(p.label);
   }
-  return stored.every((b, i) => b === expected[i]) ? [...labels] : null;
+  return sameBytes(stored, expected) ? [...labels] : null;
 }
 
 /**
@@ -144,9 +143,9 @@ export async function verifiedWrite(
   isProtected: () => Promise<boolean> = () => memoryProtected(client),
 ): Promise<Written> {
   const [, first] = await Promise.all([store(client, kind, index, data), readSlot(client, kind, index)]);
-  const stored = !first || same(first, data) ? first : await readSurely(client, kind, index);
+  const stored = !first || sameBytes(first, data) ? first : await readSurely(client, kind, index);
   if (!stored) return { stored, ok: false, adjusted: [] };
-  if (same(stored, data)) return { stored, ok: true, adjusted: [] };
+  if (sameBytes(stored, data)) return { stored, ok: true, adjusted: [] };
   const adjusted = kind === 'patch' ? adjustedSettings(data, stored) : null;
   if (!adjusted || (await isProtected())) return { stored, ok: false, adjusted: [] };
   return { stored, ok: true, adjusted };

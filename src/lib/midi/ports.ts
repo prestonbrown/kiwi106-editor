@@ -60,9 +60,12 @@ export function follow({ id, away }: Choice, before: PortInfo[], after: PortInfo
 /** The page runs in the plugin's window (plugin/). */
 export const inPlugin = (): boolean => '__JUCE__' in globalThis;
 
-/** The app's webview marks itself; only then is any Tauri code loaded. */
+/** The page runs in the desktop app, whose webview marks itself. */
+export const inDesktopApp = (scope: object = globalThis): boolean => 'isTauri' in scope;
+
+/** Tauri code is loaded only in the desktop app. */
 export async function openMidiPorts(): Promise<MidiPorts> {
-  if ('isTauri' in globalThis) {
+  if (inDesktopApp()) {
     const [{ NativeMidiPorts }, { tauriBackend }] = await Promise.all([import('./native'), import('./tauri')]);
     return NativeMidiPorts.create(tauriBackend);
   }

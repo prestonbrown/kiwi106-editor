@@ -3,37 +3,28 @@
   import { SLOT_COUNT } from '../../protocol/sequence';
   import { app } from '../../state.svelte';
   import { editor } from '../../seq/editor.svelte';
-  import { Confirm } from '../confirm.svelte';
+  import { SlotKeyPresses } from './slotKeys.svelte';
 
   // The eight stored slots: a press opens one, or stores in it after STORE.
   let { kind }: { kind: SlotKind } = $props();
 
-  const confirm = new Confirm();
-  let storing = $state(false);
-  const current = $derived(kind === 'sequence' ? editor.slot : editor.patternSlot);
-  const dirty = $derived(kind === 'sequence' ? editor.dirty : editor.patternDirty);
+  const keys = new SlotKeyPresses();
+  const current = $derived(editor.doc(kind).slot);
+  const dirty = $derived(editor.doc(kind).dirty);
   const names = $derived(app.storedNames[kind]);
   const off = $derived(!app.client || editor.busy || app.jobRunning);
-  const armed = $derived(Array.from({ length: SLOT_COUNT }, (_, i) => confirm.armed(i)).indexOf(true));
+  const armed = $derived(Array.from({ length: SLOT_COUNT }, (_, i) => keys.armed(i)).indexOf(true));
   const title = (slot: number) => names[slot]?.trim() || (names[slot] === null ? '' : 'No name');
   const hint = $derived.by(() => {
-    if (storing) return armed < 0 ? 'Store in which slot?' : `Press ${armed + 1} again to replace ${names[armed]?.trim() || 'what it holds'}.`;
+    if (keys.storing) return armed < 0 ? 'Store in which slot?' : `Press ${armed + 1} again to replace ${names[armed]?.trim() || 'what it holds'}.`;
     if (armed >= 0) return `Press ${armed + 1} again to drop the changes.`;
     return dirty ? 'Changed, not stored' : '';
   });
 
   async function press(slot: number) {
-    if (!storing) {
-      if (dirty && !confirm.press(slot)) return;
-      confirm.disarm();
-      await editor.open(kind, slot);
-      return;
-    }
-    // Its own slot is the one meant; another may hold something to keep, whatever its name.
-    if (slot !== current && !confirm.press(slot)) return;
-    confirm.disarm();
-    storing = false;
-    if (await editor.store(kind, slot)) editor.message = `Stored in slot ${slot + 1}.`;
+    const action = keys.press(slot, current, dirty);
+    if (action === 'open') await editor.open(kind, slot);
+    else if (action === 'store' && (await editor.store(kind, slot))) editor.message = `Stored in slot ${slot + 1}.`;
   }
 </script>
 
@@ -41,15 +32,15 @@
   <div class="seq-slot-keys">
     {#each { length: SLOT_COUNT }, slot (slot)}
       <button
-        class={['seq-slot', storing ? 'is-orange' : 'is-blue', { 'is-current': current === slot, 'is-armed': confirm.armed(slot) }]}
+        class={['seq-slot', keys.storing ? 'is-orange' : 'is-blue', { 'is-current': current === slot, 'is-armed': keys.armed(slot) }]}
         aria-pressed={current === slot}
-        aria-label="{storing ? 'Store in' : 'Open'} slot {slot + 1}{title(slot) && `: ${title(slot)}`}"
+        aria-label="{keys.storing ? 'Store in' : 'Open'} slot {slot + 1}{title(slot) && `: ${title(slot)}`}"
         title={title(slot)}
         disabled={off}
         onclick={() => press(slot)}
       ><b>{slot + 1}</b><span class="seq-slot-name">{title(slot)}</span></button>
     {/each}
-    <button class={['seq-slot-store', { 'is-orange': dirty || storing }]} disabled={off} onclick={() => (confirm.disarm(), (storing = !storing))}>{storing ? 'CANCEL' : 'STORE'}</button>
+    <button class={['seq-slot-store', { 'is-orange': dirty || keys.storing }]} disabled={off} onclick={() => keys.toggleStore()}>{keys.storing ? 'CANCEL' : 'STORE'}</button>
   </div>
   <span class="seq-slot-hint" role="status">{hint}</span>
 </div>

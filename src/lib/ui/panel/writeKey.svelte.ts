@@ -34,7 +34,7 @@ export class WriteKey {
 
   /** The name of another patch that would be lost, where the library has read it. */
   get replaces(): string | null {
-    const there = this.target === null || this.target === app.currentIndex ? null : app.library[this.target];
+    const there = this.target === null || this.target === app.currentIndex ? null : app.library.patches[this.target];
     return there ? getPatchName(there).trim() : null;
   }
 

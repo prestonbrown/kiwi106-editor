@@ -2,6 +2,7 @@
 
 import { stepsPerBeat } from '../../protocol/timing';
 import { val } from '../patchValues.svelte';
+import { readSaved } from '../../saved';
 import { STEP_SETTINGS } from '../../seq/stepSettings';
 
 const KEY = 'kiwi106.seqView';
@@ -25,14 +26,6 @@ interface Kept {
   setting: string;
 }
 
-function kept(): Partial<Kept> {
-  try {
-    return JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {};
-  } catch {
-    return {};
-  }
-}
-
 class SequenceView {
   zoom = $state(32);
   /** Index in SCALES. */
@@ -44,7 +37,7 @@ class SequenceView {
   selecting = $state(false);
 
   constructor() {
-    const k = kept();
+    const k = readSaved<Partial<Kept>>(KEY, {});
     if (ZOOMS.some((z) => z === k.zoom)) this.zoom = k.zoom!;
     if (k.scale !== undefined && SCALES[k.scale]) this.scale = k.scale;
     if (k.root !== undefined && k.root >= 0 && k.root < 12) this.root = k.root;

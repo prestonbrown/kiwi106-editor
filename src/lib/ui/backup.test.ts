@@ -90,7 +90,7 @@ describe('backup and restore in the editor', () => {
     await backupJob.restore(['patch']);
     expect(t.kiwi.patches[3]).toEqual(saved);
     expect(app.editBuffer).toEqual(saved);
-    expect(app.library[3]).toEqual(saved);
+    expect(app.library.patches[3]).toEqual(saved);
     expect(t.kiwi.patternEdit).toEqual(sound);
     expect(backupJob.report).toMatchObject({ bad: false, text: '512 of 512 slots restored and checked' });
   });

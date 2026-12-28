@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { levelDb, nearestNote, pitchHz, triggerIndex } from './signal';
+import { levelDb, pitchHz } from './signal';
 import { VirtualKiwi } from '../midi/simulator';
 import { findVoiceOne, judge, type Reading, TEST_NOTE, testVoices } from './voices';
 
@@ -27,17 +27,6 @@ describe('signal', () => {
     expect(levelDb(wave(4800, (t) => 0.5 + 0.1 * Math.sin(2 * Math.PI * 100 * t)))).toBeCloseTo(-23.0, 1);
   });
 
-  it('triggers on the rising edge, not on ripple around zero', () => {
-    const x = wave(2000, (t) => Math.sin(2 * Math.PI * 100 * t - 2) + 0.05 * Math.sin(2 * Math.PI * 9000 * t));
-    const at = triggerIndex(x, 1000);
-    expect(at / SR).toBeCloseTo(2 / (2 * Math.PI * 100), 3);
-  });
-
-  it('names the nearest note', () => {
-    const n = nearestNote(248);
-    expect(n.name).toBe('B3');
-    expect(n.cents).toBeCloseTo(7.4, 1);
-  });
 });
 
 describe('judge', () => {

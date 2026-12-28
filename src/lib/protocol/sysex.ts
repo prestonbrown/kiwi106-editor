@@ -116,12 +116,24 @@ export function decodeAscii(bytes: ArrayLike<number>, offset: number, length: nu
   return s.trimEnd();
 }
 
-/** Writes `text` space-padded to `length` bytes, replacing anything outside printable ASCII with '?'. */
+/** Writes `text` space-padded to `length` bytes, without accents, and '?' for what is still not printable ASCII. */
 export function encodeAscii(target: Uint8Array, offset: number, length: number, text: string): void {
+  const chars = Array.from(text.normalize('NFC'));
   for (let i = 0; i < length; i++) {
-    const c = i < text.length ? text.charCodeAt(i) : 0x20;
-    target[offset + i] = c >= 0x20 && c < 0x7f ? c : 0x3f;
+    const plain = (chars[i] ?? ' ').normalize('NFD').replace(/\p{M}/gu, '');
+    target[offset + i] = /^[ -~]$/.test(plain) ? plain.charCodeAt(0) : 0x3f;
   }
+}
+
+/** Messages one after another, as a .syx file holds them. */
+export function concatBytes(parts: readonly Uint8Array[]): Uint8Array {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const p of parts) {
+    out.set(p, at);
+    at += p.length;
+  }
+  return out;
 }
 
 // Universal Device Inquiry (non-realtime 7E). The Kiwi answers even with SysEx disabled.

@@ -2,6 +2,7 @@
 // each one just before its step, so they last only while the editor runs.
 
 import { MAX_STEPS, type SeqStep } from '../protocol/sequence';
+import { readSaved } from '../saved';
 
 /** Values by step for each setting; null leaves the sound's own value. */
 export type StepSettings = Readonly<Record<string, readonly (number | null)[]>>;
@@ -66,12 +67,8 @@ export function fingerprint(steps: readonly SeqStep[]): string {
 }
 
 function readKept(): Kept {
-  try {
-    const kept = JSON.parse(localStorage.getItem(KEY) ?? '[]');
-    return Array.isArray(kept) ? kept : [];
-  } catch {
-    return [];
-  }
+  const kept = readSaved<Kept>(KEY, []);
+  return Array.isArray(kept) ? kept : [];
 }
 
 export const recall = (key: string): StepSettings => readKept().find(([k]) => k === key)?.[1] ?? {};

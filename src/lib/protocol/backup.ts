@@ -3,9 +3,9 @@
 // scrambles its settings when sent the whole block, and any SysEx tool may send a whole file.
 
 import { GLOBAL_SIZE } from './global';
-import { getPatchName, PATCH_COUNT, PATCH_SIZE, patchAddress, patchLocation, PATCHES_PER_BANK } from './patch';
+import { getPatchName, PATCH_COUNT, PATCH_SIZE, patchAddress, patchWords, PATCHES_PER_BANK } from './patch';
 import { decodePattern, decodeSequence, PATTERN_SIZE, SEQUENCE_SIZE, SLOT_COUNT } from './sequence';
-import { buildMessage, Cmd, parseMessage, SYSEX_END, SYSEX_START } from './sysex';
+import { buildMessage, Cmd, concatBytes, parseMessage, SYSEX_END, SYSEX_START } from './sysex';
 
 export const STORED_KINDS = ['patch', 'pattern', 'sequence'] as const;
 export type StoredKind = (typeof STORED_KINDS)[number];
@@ -42,8 +42,7 @@ export const emptyBackup = (): Backup => ({ holdsGlobals: false, patch: new Map(
 
 export function slotLabel(kind: StoredKind, index: number): string {
   if (kind !== 'patch') return `${kind} ${index + 1}`;
-  const at = patchLocation(index);
-  return `patch group ${at.group}, bank ${at.bank}, patch ${at.patch}`;
+  return `patch ${patchWords(index)}`;
 }
 
 export function backupFileName(date: Date, demo = false): string {
@@ -57,13 +56,7 @@ export function buildBackup(backup: Backup, deviceId = 0): Uint8Array {
     const { dump, address } = STORED[kind];
     for (const [index, data] of backup[kind]) msgs.push(buildMessage(deviceId, dump, [...address(index), ...data]));
   }
-  const out = new Uint8Array(msgs.reduce((n, m) => n + m.length, 0));
-  let at = 0;
-  for (const m of msgs) {
-    out.set(m, at);
-    at += m.length;
-  }
-  return out;
+  return concatBytes(msgs);
 }
 
 const DAMAGED = 'This file is cut short or damaged';

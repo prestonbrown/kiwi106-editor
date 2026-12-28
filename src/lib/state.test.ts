@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MidiPorts, PortInfo } from './midi/ports';
 import { SimTransport, VirtualKiwi } from './midi/simulator';
 import type { MessageListener, Transport } from './midi/transport';
-import { PATCH_PARAM_BY_ID } from './protocol/patch';
+import { getPatchName, PATCH_PARAM_BY_ID } from './protocol/patch';
 
 const fake = vi.hoisted(() => {
   const stored = new Map<string, string>();
@@ -104,7 +104,7 @@ describe('a port that goes while connected', () => {
   });
 
   it('stays connected through any other send error', async () => {
-    const { app, ports, PortGoneError } = await connected();
+    const { app, ports } = await connected();
     ports.opened.at(-1)!.onError(new Error('busy'));
     expect([app.status, app.error]).toEqual(['connected', 'busy']);
   });
@@ -671,7 +671,7 @@ describe('settings, loads, writes and undo around a name read', () => {
     t.inStep();
     const after = t.sent().slice(from);
     expect(after.indexOf(t.Cmd.PatchParam)).toBeGreaterThan(after.indexOf(t.Cmd.Patch));
-    expect([t.app.dirty, t.session.loadedValue('vcfCutoff'), t.cutoff(t.app.library[0]!)]).toEqual([true, 1000, 1000]);
+    expect([t.app.dirty, t.session.loadedValue('vcfCutoff'), t.cutoff(t.app.library.patches[0]!)]).toEqual([true, 1000, 1000]);
   });
 
   it('write to the patch pressed, then load the next, in that order', async () => {
@@ -784,6 +784,17 @@ const renamed = (p: Uint8Array, name: string) => {
 type Connected = Awaited<ReturnType<typeof connected>>;
 /** The sound on screen and the sound the synth plays. */
 const heard = ({ app, ports }: Connected) => [nameOf(app.editBuffer), nameOf(ports.kiwi.editBuffer)];
+/** A job on the library that STOP is pressed for once `stop` says so. */
+const job = (stop = () => false, step = () => {}, doing = '') => ({
+  start: (what: string) => void (doing = what),
+  end: () => {},
+  set progress(_: number) {
+    if (doing !== 'Checking') step();
+  },
+  get canceled() {
+    return stop();
+  },
+});
 /** The WRITE key: stores over the patch number shown, if there is one. */
 const pressWrite = async ({ app }: Connected) => app.currentIndex !== null && app.storeEditBuffer(app.currentIndex);
 /** A connected synth with patch 1 loaded. */
@@ -920,12 +931,11 @@ describe('a patch load overtaken by an audition', () => {
 describe('Write all', () => {
   const writes = (t: Connected, ...indices: number[]) => indices.map((index) => ({ index, data: renamed(t.ports.kiwi.patches[index], `New ${index + 1}`) }));
   const stored = (t: Connected, ...indices: number[]) => indices.map((i) => nameOf(t.ports.kiwi.patches[i]));
-  const never = () => false;
 
   it('writes the patches as they were when it was pressed', async () => {
     const t = await onPatchOne();
     const list = writes(t, 6, 7);
-    const done = t.app.writePatches(list, never, () => {});
+    const done = t.app.library.write(list, job());
     list[1].data.set(renamed(list[1].data, 'Later'));
     await done;
     expect(stored(t, 6, 7)).toEqual(['New 7', 'New 8']);
@@ -933,20 +943,20 @@ describe('Write all', () => {
 
   it('shows and plays the new patch when it rewrote the current one', async () => {
     const t = await onPatchOne();
-    await t.app.writePatches(writes(t, 0, 7), never, () => {});
+    await t.app.library.write(writes(t, 0, 7), job());
     await settle();
     expect([...heard(t), t.app.currentIndex, t.app.dirty]).toEqual(['New 1', 'New 1', 0, false]);
     await pressWrite(t);
     expect(stored(t, 0)).toEqual(['New 1']);
   });
 
-  it('keeps unsaved edits and leaves EDITED on', async () => {
+  it('keeps unsaved edits, which then have no slot', async () => {
     const t = await onPatchOne();
     t.app.setPatchName('MY EDIT');
     await settle();
-    await t.app.writePatches(writes(t, 0, 7), never, () => {});
+    await t.app.library.write(writes(t, 0, 7), job());
     await settle();
-    expect([...heard(t), t.app.currentIndex, t.app.dirty]).toEqual(['MY EDIT', 'MY EDIT', 0, true]);
+    expect([...heard(t), t.app.currentIndex, t.app.dirty]).toEqual(['MY EDIT', 'MY EDIT', null, true]);
     expect(stored(t, 0, 7)).toEqual(['New 1', 'New 8']);
   });
 
@@ -954,17 +964,19 @@ describe('Write all', () => {
     const t = await onPatchOne();
     let done = 0;
     await t.app.loadPatch(7);
-    await t.app.writePatches(writes(t, 0, 7), () => done > 0, () => done++);
+    await t.app.library.write(writes(t, 0, 7), job(() => done > 0, () => done++));
     await settle();
     expect([...heard(t), t.app.dirty]).toEqual(['Patch 8', 'Patch 8', false]);
     expect(stored(t, 0, 7)).toEqual(['New 1', 'Patch 8']);
   });
 
-  it('stops and says so when the connection changes', async () => {
+  it('stops when the connection changes, and keeps what was not written', async () => {
     const t = await onPatchOne();
-    await t.app.writePatches(writes(t, 6, 7), never, () => t.app.disconnect());
+    t.app.library.add(new Map(writes(t, 6, 7).map((w) => [w.index, w.data])));
+    await t.app.library.write(writes(t, 6, 7), job(undefined, () => t.app.disconnect()));
     expect(t.app.error).toBe('Connection changed: not all patches were written');
     expect(stored(t, 6, 7)).toEqual(['New 7', 'Patch 8']);
+    expect([...t.app.library.changes.keys()]).toEqual([7]);
   });
 });
 
@@ -1055,15 +1067,15 @@ describe('WRITE that does not take', () => {
   ])('keeps EDITED, the library and the import when %s', { timeout: 20000 }, async (_, spoil, message) => {
     const t = await onPatchOne();
     const imported = renamed(t.ports.kiwi.patches[7], 'Imported');
-    t.app.importPatches(new Map([[7, imported]]));
+    t.app.library.add(new Map([[7, imported]]));
     t.app.setPatchName('MY EDIT');
     await settle();
-    const library = t.app.library;
+    const read = t.app.library.patches;
     spoil(t);
-    expect(await t.app.storeEditBuffer(7)).toBe(false);
+    expect(await t.app.storeEditBuffer(6)).toBe(false);
     expect([t.app.error, t.app.dirty, t.app.currentIndex, t.app.loading]).toEqual([message, true, 0, 0]);
-    expect(t.app.library).toBe(library);
-    expect(t.app.pending.get(7)).toBe(imported);
+    expect(t.app.library.patches).toBe(read);
+    expect(t.app.library.changes.get(7)).toBe(imported);
   });
 
   it('leaves the synth playing the sound on screen', async () => {
@@ -1076,34 +1088,25 @@ describe('WRITE that does not take', () => {
     expect(heard(t)).toEqual(['MY EDIT', 'MY EDIT']);
   });
 
-  it('clears the import once the slot holds the sound', async () => {
-    const t = await onPatchOne();
-    t.app.importPatches(new Map([[7, renamed(t.ports.kiwi.patches[7], 'Imported')]]));
-    expect(await t.app.storeEditBuffer(7)).toBe(true);
-    expect([t.app.pending.size, nameOf(t.app.patchAt(7)!)]).toEqual([0, 'Patch 1']);
-  });
-
   it('stops WRITE ALL at the first slot when protected', async () => {
     const t = await onPatchOne();
     const list = new Map([1, 2].map((i) => [i, renamed(t.ports.kiwi.patches[i], 'X')]));
-    t.app.importPatches(list);
+    t.app.library.add(list);
     protect(t);
-    const done: number[] = [];
-    await t.app.writePatches([...list].map(([index, data]) => ({ index, data })), () => false, (i) => done.push(i));
-    expect([done, t.app.error, t.app.pending.size]).toEqual([[], 'Memory protect is on (switch on the back).', 2]);
+    await t.app.library.write([...list].map(([index, data]) => ({ index, data })), job());
+    expect([t.app.error, t.app.library.changes.size]).toEqual(['Memory protect is on (switch on the back).', 2]);
     expect(t.ports.kiwi.received.filter((m) => m[7] === 0x06)).toHaveLength(1);
   });
 
   it('goes on past a slot that differs in WRITE ALL, and names it', async () => {
     const t = await onPatchOne();
     const list = new Map([1, 2].map((i) => [i, renamed(t.ports.kiwi.patches[i], 'X')]));
-    t.app.importPatches(list);
+    t.app.library.add(list);
     const handle = t.ports.kiwi.handle.bind(t.ports.kiwi);
     t.ports.kiwi.handle = (b) => (b[7] === 0x06 && b[9] === 1 ? [] : handle(b));
-    const done: number[] = [];
-    await t.app.writePatches([...list].map(([index, data]) => ({ index, data })), () => false, (i) => done.push(i));
-    expect([done, t.app.error, [...t.app.pending.keys()]]).toEqual([[2], 'Not stored: 1-12.', [1]]);
-    expect([nameOf(t.app.library[1] ?? new Uint8Array()), nameOf(t.app.library[2]!)]).toEqual(['', 'X']);
+    await t.app.library.write([...list].map(([index, data]) => ({ index, data })), job());
+    expect([t.app.error, [...t.app.library.changes.keys()]]).toEqual(['Not stored: 1-12.', [1]]);
+    expect([nameOf(t.app.library.patches[1] ?? new Uint8Array()), nameOf(t.app.library.patches[2]!)]).toEqual(['Patch 2', 'X']);
   });
 });
 
@@ -1126,7 +1129,7 @@ describe('a stored patch in which the synth set something its own way', () => {
     forces(t, 0x65, 12);
     expect(await t.app.storeEditBuffer(7)).toBe(true);
     expect([t.app.error, t.app.dirty, t.app.currentIndex]).toEqual(['Stored. The Kiwi-106 changed: Seq transpose.', false, 7]);
-    expect([t.app.editBuffer[0x65], t.app.library[7]![0x65]]).toEqual([12, 12]);
+    expect([t.app.editBuffer[0x65], t.app.library.patches[7]![0x65]]).toEqual([12, 12]);
   });
 
   it('does not count when only such a setting was edited and memory protect kept the slot', async () => {
@@ -1150,54 +1153,105 @@ describe('a stored patch in which the synth set something its own way', () => {
   it('is written by WRITE ALL without complaint', async () => {
     const t = await onPatchOne();
     const list = new Map([1, 2].map((i) => [i, renamed(t.ports.kiwi.patches[i], 'X')]));
-    t.app.importPatches(list);
+    t.app.library.add(list);
     forces(t, 0x65, 12);
-    await t.app.writePatches([...list].map(([index, data]) => ({ index, data })), () => false, () => {});
-    expect([t.app.error, t.app.pending.size, t.app.library[1]![0x65]]).toEqual(['', 0, 12]);
+    await t.app.library.write([...list].map(([index, data]) => ({ index, data })), job());
+    expect([t.app.error, t.app.library.changes.size, t.app.library.patches[1]![0x65]]).toEqual(['', 0, 12]);
   });
 });
 
-describe('imported patches', () => {
+describe('changes not on the synth', () => {
   const file = (t: Connected, index: number, name: string) => new Map([[index, renamed(t.ports.kiwi.patches[index], name)]]);
+  const names = (t: Connected, ...slots: number[]) => slots.map((i) => nameOf(t.app.library.at(i)!));
+  const wrote = (t: Connected) => t.ports.kiwi.received.filter((m) => m[7] === 0x06).length;
 
-  it('take no second import until written or discarded', async () => {
+  it('are swapped, copied and undone without anything being stored', async () => {
     const t = await onPatchOne();
-    expect(t.app.importPatches(file(t, 3, 'A'))).toBe(true);
-    expect(t.app.importPatches(file(t, 4, 'B'))).toBe(false);
-    expect([...t.app.pending.keys()]).toEqual([3]);
-    // A file with no patch for a slot adds nothing to write.
-    expect(t.app.importPatches(new Map())).toBe(true);
-    t.app.discardImports();
-    expect(t.app.importPatches(file(t, 4, 'B'))).toBe(true);
-    expect([...t.app.pending.keys()]).toEqual([4]);
+    const { library } = t.app;
+    await library.rearrange('swap', [1, 2], 9, job());
+    expect(names(t, 1, 2, 9, 10)).toEqual(['Patch 10', 'Patch 11', 'Patch 2', 'Patch 3']);
+    await library.rearrange('copy', [9], 10, job());
+    library.add(file(t, 9, 'A'));
+    expect(names(t, 10, 9)).toEqual(['Patch 2', 'A']);
+    library.undo();
+    library.undo();
+    expect(names(t, 10, 9)).toEqual(['Patch 3', 'Patch 2']);
+    // Storing here would leave the patch that waits for this slot nowhere.
+    expect([await t.app.storeEditBuffer(9), wrote(t)]).toEqual([false, 0]);
+    // Putting it back leaves nothing to write.
+    await library.rearrange('swap', [9, 10], 1, job());
+    expect([library.changes.size, wrote(t)]).toEqual([0, 0]);
   });
 
-  it('leave what was read in place when discarded, and survive a reconnect', async () => {
+  it('are kept through a reconnect, and dropped by DISCARD', async () => {
     const t = await onPatchOne();
-    t.app.importPatches(file(t, 0, 'A'));
+    t.app.library.add(file(t, 0, 'A'));
     await t.app.connect();
-    expect([t.app.pending.size, t.app.library.filter(Boolean).length]).toEqual([1, 0]);
     await t.app.loadPatch(0);
-    expect(nameOf(t.app.patchAt(0)!)).toBe('A');
-    t.app.discardImports();
-    expect(nameOf(t.app.patchAt(0)!)).toBe('Patch 1');
+    expect(names(t, 0)).toEqual(['A']);
+    t.app.library.discard();
+    expect(names(t, 0)).toEqual(['Patch 1']);
+    t.app.library.undo();
+    expect(names(t, 0)).toEqual(['A']);
   });
 
-  it('are written only on a second press of WRITE ALL', async () => {
+  const write = (t: Connected) => t.app.library.write([...t.app.library.changes].map(([index, data]) => ({ index, data })), job());
+
+  it.each([
+    ['here', async () => {}],
+    ['after a reconnect', (t: Connected) => t.app.connect()],
+    ['after reading it again', (t: Connected) => t.app.library.read([1], job())],
+  ])('replace no patch stored at the synth since it was read, %s', async (_, first) => {
+    const t = await onPatchOne();
+    await t.app.library.rearrange('swap', [1], 9, job());
+    t.ports.kiwi.patches[1] = renamed(t.ports.kiwi.patches[1], 'Newer');
+    await first(t);
+    await write(t);
+    expect([wrote(t), t.app.error.slice(0, 48)]).toEqual([0, 'Changed on the synth since it was read: 1-12. No']);
+    // The swap now moves the newer one.
+    await write(t);
+    expect([1, 9].map((i) => nameOf(t.ports.kiwi.patches[i]))).toEqual(['Patch 10', 'Newer']);
+  });
+
+  it('let nothing be stored or undone over a swap that was half written', async () => {
+    const t = await onPatchOne();
+    await t.app.library.rearrange('swap', [1], 9, job());
+    const list = [...t.app.library.changes].map(([index, data]) => ({ index, data })).sort((a, b) => a.index - b.index);
+    let done = 0;
+    await t.app.library.write(list, job(() => done > 0, () => done++));
+    expect([nameOf(t.ports.kiwi.patches[1]), t.app.library.canUndo]).toEqual(['Patch 10', false]);
+    await t.app.connect();
+    expect(await t.app.storeEditBuffer(9)).toBe(false);
+    // The demo has its own changes.
+    await t.app.connectDemo();
+    expect([t.app.library.changes.size, t.app.library.unsaved]).toEqual([0, true]);
+    await t.app.connect();
+    expect(names(t, 9)).toEqual(['Patch 2']);
+    await write(t);
+    expect(nameOf(t.ports.kiwi.patches[9])).toBe('Patch 2');
+  });
+
+  it('take no slot that cannot be read', async () => {
+    const t = await onPatchOne();
+    t.app.disconnect();
+    await t.app.library.rearrange('swap', [1], 9, job());
+    expect([t.app.library.changes.size, t.app.error]).toEqual([0, 'Connect the Kiwi-106 to read those patches first']);
+  });
+
+  it('are written only on a second press of WRITE', async () => {
     const t = await onPatchOne();
     // Longer than a double-click.
     const pause = () => new Promise((r) => setTimeout(r, 420));
     const { WriteAll } = await import('./ui/writeAll.svelte');
     const key = new WriteAll();
-    t.app.importPatches(new Map([...file(t, 70, 'B'), ...file(t, 3, 'A')]));
+    t.app.library.add(new Map([...file(t, 70, 'B'), ...file(t, 3, 'A')]));
     expect(key.press()).toBeNull();
     expect([key.armed, key.groups]).toEqual([true, [1, 2]]);
     await pause();
     expect(key.press()!.map((w) => w.index)).toEqual([3, 70]);
-    // What is armed is the import that was named.
+    // What is armed is the changes that were named.
     key.press();
-    t.app.discardImports();
-    t.app.importPatches(file(t, 5, 'C'));
+    t.app.library.add(file(t, 5, 'C'));
     await pause();
     expect(key.press()).toBeNull();
   });
@@ -1267,7 +1321,7 @@ describe('the connection while a job runs', () => {
   it('writes no patches', async () => {
     const t = await onPatchOne();
     const end = startJob(t);
-    await t.app.writePatches([{ index: 3, data: renamed(t.ports.kiwi.patches[3], 'X') }], () => false, () => {});
+    await t.app.library.write([{ index: 3, data: renamed(t.ports.kiwi.patches[3], 'X') }], job());
     await end();
     expect(nameOf(t.ports.kiwi.patches[3])).toBe('Patch 4');
   });
@@ -1423,5 +1477,20 @@ describe('in the plugin, which keeps the sound with the song', () => {
     ports.open = (i, o, e) => (tried.push(o), open(i, o, e));
     await app.connect();
     expect(tried[0]).toBe('14:0');
+  });
+});
+
+describe('a name the synth cannot show as typed', () => {
+  it('loses its accents, and anything else becomes a question mark', async () => {
+    const { app } = await connected();
+    app.setPatchName('Café ♯1');
+    expect(getPatchName(app.editBuffer)).toBe('Cafe ?1');
+  });
+});
+
+describe('saved settings that are broken', () => {
+  it('do not stop the connection', async () => {
+    const { app } = await connected(undefined, { 'kiwi106.ports': '{"input":' });
+    expect([app.status, app.error]).toEqual(['connected', '']);
   });
 });

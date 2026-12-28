@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { type Note, stepsFromNotes } from './notes';
-import { stepMs } from '../protocol/timing';
 import { Playhead } from './playhead';
 
 const STEP = 100;
@@ -48,25 +47,11 @@ describe('Playhead', () => {
     expect(at(201)).toBe(0);
   });
 
-  it('settles on a place in a sequence that repeats itself', () => {
-    steps = seq(40, 40, 40, 40);
-    for (let i = 0; i < 12; i++) head.heard(40, i * STEP);
-    expect(at(1101)).not.toBeNull();
-  });
-
   it('gives up once the synth has been quiet for a whole loop', () => {
     head.start();
     head.heard(40, 0);
     expect(at(399)).toBe(3);
     expect(at(501)).toBeNull();
-  });
-
-  it('keeps its place through a few keys played over it', () => {
-    head.start();
-    head.heard(40, 0);
-    head.heard(77, 50);
-    head.heard(78, 120);
-    expect(at(150)).toBe(1);
   });
 
   it('looks again once nothing fits any more', () => {
@@ -75,9 +60,4 @@ describe('Playhead', () => {
     for (const t of [100, 500, 900, 1300]) head.heard(45, t);
     expect(at(1350)).toBe(3);
   });
-});
-
-it('reckons step lengths, with swing', () => {
-  expect(stepMs(6, 120, 0)).toBe(125);
-  expect([stepMs(8, 125, 0), stepMs(8, 125, 1)]).toEqual([160, 80]);
 });

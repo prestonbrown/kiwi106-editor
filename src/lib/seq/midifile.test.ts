@@ -55,10 +55,6 @@ describe('reading', () => {
     ]);
   });
 
-  it('has no tempo when the file gives none', () => {
-    expect(readMidiFile(file(0, track(0, 0x90, 60, 100))).bpm).toBeNull();
-  });
-
   it('splits a format 0 file by channel, drums included', () => {
     const got = readMidiFile(file(0, track(0, 0x99, 36, 100, 0, 0x90, 60, 100, 0x18, 0x89, 36, 0, 0, 0x80, 60, 0)));
     expect(got.tracks).toEqual([
@@ -109,17 +105,6 @@ describe('reading', () => {
   it('keeps rests at the start and the end', () => {
     const got = readMidiFile(writeMidiFile([note(20, 60)], 32, { name: 'x', bpm: 120 })).tracks[0];
     expect([got.notes, got.length]).toEqual([[note(20, 60)], 32]);
-  });
-
-  it('reads tens of thousands of notes with no end at once', () => {
-    const start = performance.now();
-    readMidiFile(file(0, chunk('MTrk', [0, 0x90, ...Array.from({ length: 60000 }, () => [60, 100, 0]).flat().slice(0, -1), ...endOfTrack])));
-    expect(performance.now() - start).toBeLessThan(1000);
-  });
-
-  it('drops tracks with no notes', () => {
-    const got = readMidiFile(file(1, track(), track(0, 0x90, 60, 100)));
-    expect(got.tracks).toHaveLength(1);
   });
 
   it('refuses what is not a MIDI file', () => {

@@ -31,14 +31,16 @@ export const DIN_BYTES_PER_SECOND = 3125;
     See docs/kiwi-106-field-notes.md. */
 export const PAUSE_AFTER_SYSEX_MS = 4;
 
+/** Time a message takes on the cable, with the pause it needs after it. */
+export const cableMs = (length: number, sysex: boolean): number => (length / DIN_BYTES_PER_SECOND) * 1000 + (sysex ? PAUSE_AFTER_SYSEX_MS : 0);
+
 /** Tracks when the cable finishes, so long transfers can be paced: no MIDI API has flow control. */
 export class DinPacer {
   private busyUntil = 0;
 
   /** Call once the bytes have been handed to the port. */
   sent(bytes: ArrayLike<number>): void {
-    const pause = bytes[0] === 0xf0 ? PAUSE_AFTER_SYSEX_MS : 0;
-    this.busyUntil = Math.max(performance.now(), this.busyUntil) + (bytes.length / DIN_BYTES_PER_SECOND) * 1000 + pause;
+    this.busyUntil = Math.max(performance.now(), this.busyUntil) + cableMs(bytes.length, bytes[0] === 0xf0);
   }
 
   async drain(): Promise<void> {

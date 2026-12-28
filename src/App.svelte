@@ -1,7 +1,7 @@
 <script lang="ts">
   import { guardClose } from './lib/close';
   import { crash } from './lib/crash.svelte';
-  import { inPlugin } from './lib/midi/ports';
+  import { inDesktopApp, inPlugin } from './lib/midi/ports';
   import { app } from './lib/state.svelte';
   import About from './lib/ui/About.svelte';
   import CrashNotice from './lib/ui/CrashNotice.svelte';
@@ -36,17 +36,18 @@
   }
 
   let closeHeld = $state.raw<((held: boolean) => void) | null>(null);
-  if ('isTauri' in globalThis) {
+  if (inDesktopApp()) {
     void import('./lib/midi/tauri')
       .then(({ tauriBackend }) => guardClose(tauriBackend, () => app.prepareClose()))
       .then((held) => (closeHeld = held))
       .catch((e) => app.fail(e));
   }
-  $effect(() => closeHeld?.(app.savedBuffers !== null));
+  /** Leaving would drop the only copy of the synth's edit buffers, or library changes not on the synth. */
+  const unsaved = $derived(app.savedBuffers !== null || app.library.unsaved);
+  $effect(() => closeHeld?.(unsaved));
 </script>
 
-<!-- Leaving would drop the only copy of the synth's edit buffers. -->
-<svelte:window onbeforeunload={(e) => app.savedBuffers && e.preventDefault()} />
+<svelte:window onbeforeunload={(e) => unsaved && e.preventDefault()} />
 
 {#if layout.view === 'modern'}
   <ModernHeader tabs={PAGES} tools={TOOLS} {tab} onpick={(t) => (tab = t)} />

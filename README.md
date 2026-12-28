@@ -124,6 +124,9 @@ switch on until you mean to store.
 - Storing a patch in another place.
 - Editing global settings.
 - Reading, storing, importing and exporting patches as `.syx` files.
+- Swapping and copying patches by drag or keys, with undo. Nothing is stored until you press **WRITE**.
+- Finding patches by name in all 8 groups.
+- Two groups side by side, or a `.syx` file beside one, to copy patches across.
 - Loading a sequence file into the synth's edit buffer.
 - Following a drum machine's MIDI clock.
 - Backing up the synth to one file, and restoring patches, patterns and sequences from it.
