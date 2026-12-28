@@ -114,6 +114,7 @@ switch on until you mean to store.
 ## What works
 
 - Editing patch parameters live.
+- A VST3 and AU plugin with automation of every patch setting.
 - The Modern view: every patch setting on one page, with typed values, undo, A/B, find and on-screen keys.
 - Front panel views in Essential, Medium and Full layouts.
 - Opening Juno-106 patch files: one patch into the edit buffer, or a bank into the library.
