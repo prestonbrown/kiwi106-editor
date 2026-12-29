@@ -9,6 +9,8 @@ fn main() {
             "midi_open_output",
             "midi_send",
             "midi_close",
+            "midi_clock_start",
+            "midi_clock_step",
             "midi_reset",
             "close_watch",
             "close_hold",

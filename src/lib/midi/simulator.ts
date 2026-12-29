@@ -58,6 +58,8 @@ export class VirtualKiwi {
     DEMO_SEQUENCES[i] ? demoSequence(DEMO_SEQUENCES[i], 48 + 5 * i) : new Uint8Array(SEQUENCE_SIZE),
   );
   sequenceEdit = new Uint8Array(SEQUENCE_SIZE);
+  /** The stored sequence loaded last, 1-8; 0 if none has been. */
+  private loadedSequence = 0;
   /** Every message received, for tests. */
   received: Uint8Array[] = [];
 
@@ -101,6 +103,14 @@ export class VirtualKiwi {
     else if (mode >= 2) this.voices = this.voices.map(() => ({ note, on }));
     else this.voices[this.nextVoice] = { note, on };
     this.nextVoice = (this.nextVoice + 1) % this.voices.length;
+  }
+
+  /** A stored patch that is called up loads the sequence it names. The pattern edit buffer stays as it is. */
+  private loadNamedSequence(): void {
+    const sequence = this.param('loadSequence');
+    if (!sequence) return;
+    this.sequenceEdit = this.sequences[sequence - 1].slice();
+    this.loadedSequence = sequence;
   }
 
   /** Whether the settings call for the sequence to run. Only the internal clock is imitated. */
@@ -202,7 +212,7 @@ export class VirtualKiwi {
     const writable = !this.memoryProtected;
     switch (m.cmd) {
       case Cmd.RequestGlobalDump:
-        return reply(Cmd.GlobalDump, this.globals);
+        return reply(Cmd.GlobalDump, this.globals.subarray(0, GLOBAL_SIZE - 1)); // as firmware 2.07 does
       case Cmd.GlobalDump: {
         const protect = this.memoryProtected;
         this.globals.set(d.subarray(0, GLOBAL_SIZE));
@@ -217,11 +227,14 @@ export class VirtualKiwi {
       case Cmd.RequestPatch: {
         const i = d[0] * PATCHES_PER_BANK + d[1];
         this.editBuffer = this.patches[i].slice();
+        this.loadNamedSequence();
         return reply(Cmd.Patch, [d[0], d[1], ...this.patches[i]]);
       }
       case Cmd.Patch: {
         const i = d[0] * PATCHES_PER_BANK + d[1];
         const p = d.slice(2, 2 + PATCH_SIZE);
+        // The synth does this: with the sequencer on, the number of the loaded sequence is what it stores.
+        if (getParam(p, PATCH_PARAM_BY_ID.get('seqEnable')!) && this.loadedSequence) setParam(p, PATCH_PARAM_BY_ID.get('loadSequence')!, this.loadedSequence);
         if (writable) this.patches[i] = p;
         this.editBuffer = p.slice();
         return [];
@@ -255,6 +268,7 @@ export class VirtualKiwi {
         return [];
       case Cmd.RequestSequence:
         this.sequenceEdit = this.sequences[d[0]].slice();
+        this.loadedSequence = d[0] + 1;
         return reply(Cmd.Sequence, [d[0], ...this.sequences[d[0]]]);
       case Cmd.Sequence:
         if (writable) this.sequences[d[0]] = d.slice(1, 1 + SEQUENCE_SIZE);

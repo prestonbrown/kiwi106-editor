@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { type ClockOptions, pageClock } from './midi/clock-link';
 import type { MidiPorts, PortInfo } from './midi/ports';
 import { SimTransport, VirtualKiwi } from './midi/simulator';
 import type { MessageListener, Transport } from './midi/transport';
@@ -68,6 +69,15 @@ class FakePorts implements MidiPorts {
     const l = { id, stopped: false, onError };
     this.listened.push(l);
     return () => void (l.stopped = true);
+  }
+
+  /** The arpeggio step each running clock was last told of. */
+  steps: number[] = [];
+
+  relayClock(id: string, synth: Transport, options: ClockOptions) {
+    const link = pageClock(this, id, synth, options);
+    const refresh = () => void this.steps.push(options.arpStep());
+    return { ...link, refresh };
   }
 
   async change(edit: () => void = () => {}) {
@@ -141,6 +151,20 @@ describe('a port that goes while connected', () => {
     app.setClockFrom('');
     await ports.change();
     expect(ports.listened).toHaveLength(1);
+  });
+});
+
+describe('the arpeggio the clock lines up', () => {
+  it('follows the patch being edited', async () => {
+    const { app, ports } = await connected();
+    const { PATCH_PARAM_BY_ID } = await import('./protocol/patch');
+    app.setClockFrom('Drums');
+    const set = (id: string, value: number) => app.setPatchParam(PATCH_PARAM_BY_ID.get(id)!, value);
+    set('arpEnable', 1);
+    set('arpClockDivide', 5);
+    expect(ports.steps.at(-1)).toBe(8);
+    set('arpEnable', 0);
+    expect(ports.steps.at(-1)).toBe(0);
   });
 });
 
@@ -321,6 +345,8 @@ async function working() {
   encodeAscii(kiwi.sequenceEdit, 0, 20, 'My sequence');
   const work = { pattern: kiwi.patternEdit.slice(), sequence: kiwi.sequenceEdit.slice() };
   for (const id of Object.values(SLOT_PARAM)) setParam(kiwi.patches[3], PATCH_PARAM_BY_ID.get(id)!, 3);
+  /** What calling up patch 4 loads. */
+  const named = { pattern: work.pattern, sequence: kiwi.sequences[2] };
   const held = () => ({ pattern: kiwi.patternEdit, sequence: kiwi.sequenceEdit });
   const sent = () => kiwi.received.map((b) => parseMessage(b)?.cmd);
   const count = (cmd: number) => sent().filter((c) => c === cmd).length;
@@ -348,7 +374,7 @@ async function working() {
       return slotText(kind, slot, t.app.storedNames[kind]);
     });
   const choose = (id: string, slot: number) => t.app.setPatchParam(PATCH_PARAM_BY_ID.get(id)!, slot);
-  return { ...t, kiwi, work, held, sent, count, reading, atStoredRead, unplug, shown, choose, Cmd };
+  return { ...t, named, kiwi, work, held, sent, count, reading, atStoredRead, unplug, shown, choose, Cmd };
 }
 
 describe('pattern and sequence names', () => {
@@ -394,7 +420,7 @@ describe('reading all names', () => {
     await t.app.loadPatch(3);
     await settle();
     expect(t.sent().indexOf(t.Cmd.RequestPatch)).toBeGreaterThan(t.sent().lastIndexOf(t.Cmd.SequenceEditBuffer));
-    expect(t.held()).toEqual(t.work);
+    expect(t.held()).toEqual(t.named);
   });
 
   it('puts the edit buffers back before a slot change reaches the synth', async () => {
@@ -652,7 +678,7 @@ describe('settings, loads, writes and undo around a name read', () => {
     t.inStep();
     expect(t.kiwi.editBuffer).toEqual(t.kiwi.patches[3]);
     expect([t.app.currentIndex, t.app.dirty]).toEqual([3, false]);
-    expect(t.held()).toEqual(t.work);
+    expect(t.held()).toEqual(t.named);
     // Undo still has the outgoing sound, with that setting.
     t.session.undo();
     await settle();
@@ -699,7 +725,7 @@ describe('settings, loads, writes and undo around a name read', () => {
     expect(after.indexOf(t.Cmd.PatchEditBuffer)).toBeGreaterThan(after.lastIndexOf(t.Cmd.SequenceEditBuffer));
     expect(t.cutoff(t.kiwi.editBuffer)).toBe(1000);
     t.inStep();
-    expect(t.held()).toEqual(t.work);
+    expect(t.held()).toEqual(t.named);
   });
 
   it('show the patch a waiting load brought when Reconnect was pressed too', async () => {
@@ -1107,6 +1133,25 @@ describe('WRITE that does not take', () => {
     await t.app.library.write([...list].map(([index, data]) => ({ index, data })), job());
     expect([t.app.error, [...t.app.library.changes.keys()]]).toEqual(['Not stored: 1-12.', [1]]);
     expect([nameOf(t.app.library.patches[1] ?? new Uint8Array()), nameOf(t.app.library.patches[2]!)]).toEqual(['Patch 2', 'X']);
+  });
+});
+
+describe('pattern and sequence edits only the synth holds', () => {
+  it.each([
+    ['WRITE', (t: Connected) => t.app.storeEditBuffer(7)],
+    ['a library read', (t: Connected) => t.app.library.read([6, 7], job())],
+  ])('outlast %s of a patch that names a stored sequence', async (_, act) => {
+    const t = await onPatchOne();
+    const { kiwi } = t.ports;
+    kiwi.patches[7][0x57] = 2;
+    t.app.setPatchParam(PATCH_PARAM_BY_ID.get('loadSequence')!, 2);
+    await settle();
+    kiwi.sequenceEdit = kiwi.sequences[0].slice();
+    kiwi.patternEdit = kiwi.patterns[0].slice();
+    await act(t);
+    await settle();
+    expect(t.app.error).toBe('');
+    expect([kiwi.sequenceEdit, kiwi.patternEdit]).toEqual([kiwi.sequences[0], kiwi.patterns[0]]);
   });
 });
 

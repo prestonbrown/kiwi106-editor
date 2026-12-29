@@ -123,6 +123,8 @@ export function pluginPorts(): MidiPorts {
       return transport;
     },
     listen: () => () => {},
+    // The plugin has no other device's clock to pass on.
+    relayClock: () => ({ refresh: () => {}, stop: () => {} }),
   };
 }
 

@@ -4,6 +4,9 @@ import { CLOCK_DIVIDE, getParam, type ParamDef } from './patch';
 
 export const GLOBAL_SIZE = 32;
 
+/** Firmware 2.07 leaves out the last byte, which is not used. */
+export const isGlobalSize = (length: number): boolean => length === GLOBAL_SIZE || length === GLOBAL_SIZE - 1;
+
 const OFF_ON = ['Off', 'On'] as const;
 const CHANNELS = Array.from({ length: 16 }, (_, i) => String(i + 1));
 const RX_TX = ['Off', 'Receive', 'Transmit', 'Receive + transmit'] as const;

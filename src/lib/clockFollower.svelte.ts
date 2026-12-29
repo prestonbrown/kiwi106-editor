@@ -1,19 +1,18 @@
 // Runs the synth from the clock arriving at another MIDI input, and keeps what is heard of it for the screen.
 
 import type { KiwiClient } from './midi/client';
-import { ClockRelay } from './midi/clock';
+import type { ClockLink } from './midi/clock-link';
 import type { MidiPorts, PortInfo } from './midi/ports';
 import { PortGoneError } from './midi/transport';
 import { GLOBAL_PARAM_BY_ID } from './protocol/global';
 import { getParam, PATCH_PARAM_BY_ID, type ParamDef } from './protocol/patch';
-import { evenTicks, TICKS_PER_BEAT } from './protocol/timing';
+import { evenTicks } from './protocol/timing';
 
 const ARP_ENABLE = PATCH_PARAM_BY_ID.get('arpEnable')!;
 const ARP_DIVIDE = PATCH_PARAM_BY_ID.get('arpClockDivide')!;
 const CLOCK_KEY = 'kiwi106.clockFrom';
 const CLOCK_INTERNAL = 0;
 const CLOCK_MIDI = 1;
-const CLOCK_CHECK_MS = 500;
 
 /** What following a clock needs from the app, asked for when it is used. */
 export interface ClockHost {
@@ -25,8 +24,6 @@ export interface ClockHost {
   /** The sound being edited. */
   sound(): Uint8Array;
   setGlobalParam(def: ParamDef, value: number): void;
-  /** Sends bytes to the synth at once. */
-  play(client: KiwiClient, bytes: Uint8Array): void;
   fail(e: unknown): void;
   note(text: string): void;
 }
@@ -38,7 +35,7 @@ export class ClockFollower {
   bpm = $state<number | null>(null);
   /** On for the first half of each beat. */
   beat = $state(false);
-  private end: (() => void) | null = null;
+  private link: ClockLink | null = null;
   /** The named clock source is not there; listen when a port by that name appears. */
   private missing = false;
 
@@ -46,7 +43,7 @@ export class ClockFollower {
 
   /** Runs the synth from the clock arriving at the named input, or from its own clock when empty. */
   follow(name: string): void {
-    this.end?.();
+    this.end();
     this.missing = false;
     this.from = name;
     localStorage.setItem(CLOCK_KEY, name);
@@ -65,39 +62,37 @@ export class ClockFollower {
     }
     this.host.setGlobalParam(source, CLOCK_MIDI);
 
-    const relay = new ClockRelay((bytes) => this.host.play(client, bytes));
-    let heard = 0;
-    const show = () => {
-      this.bpm = performance.now() - heard < CLOCK_CHECK_MS ? relay.bpm : null;
-      this.running = relay.running && this.bpm !== null;
-      if (!this.running) this.beat = false;
-    };
-    const receive = (bytes: Uint8Array, at: number) => {
-      relay.handle(bytes, at);
-      if (bytes[0] !== 0xf8) return;
-      heard = performance.now();
-      const step = relay.count % TICKS_PER_BEAT;
-      if (relay.running && (step === 0 || step === TICKS_PER_BEAT / 2)) this.beat = step === 0;
-    };
-    const stopNotes = client.transport.onMessage((bytes, at) => {
-      if ((bytes[0] & 0xf0) !== 0x90 || !bytes[2] || !getParam(this.host.sound(), ARP_ENABLE)) return;
-      const step = evenTicks(getParam(this.host.sound(), ARP_DIVIDE));
-      if (step) relay.arpNote(at, step);
+    this.link = midi.relayClock(input.id, client.transport, {
+      arpStep: () => this.arpStep(),
+      onState: ({ bpm, running, beat }) => {
+        if (bpm !== undefined) this.bpm = bpm;
+        if (running !== undefined) this.running = running;
+        if (beat !== undefined) this.beat = beat;
+      },
+      onError: (e) => {
+        if (!(e instanceof PortGoneError)) return this.host.fail(e);
+        this.missing = true;
+        this.host.note(`Clock source ${name} disconnected`);
+      },
     });
-    const timer = setInterval(show, CLOCK_CHECK_MS / 2);
-    const stopSource = midi.listen(input.id, receive, (e) => {
-      if (!(e instanceof PortGoneError)) return this.host.fail(e);
-      this.missing = true;
-      this.host.note(`Clock source ${name} disconnected`);
-    });
-    this.end = () => {
-      clearInterval(timer);
-      stopNotes();
-      stopSource();
-      this.end = null;
-      this.running = this.beat = false;
-      this.bpm = null;
-    };
+  }
+
+  /** The sound has changed, and with it perhaps the arpeggio. */
+  refresh(): void {
+    this.link?.refresh();
+  }
+
+  /** Ticks in each step of the arpeggio the synth is set to play, or 0 if there is none to line up. */
+  private arpStep(): number {
+    const sound = this.host.sound();
+    return getParam(sound, ARP_ENABLE) ? (evenTicks(getParam(sound, ARP_DIVIDE)) ?? 0) : 0;
+  }
+
+  private end(): void {
+    this.link?.stop();
+    this.link = null;
+    this.running = this.beat = false;
+    this.bpm = null;
   }
 
   /** The ports have changed: a source that was missing may be back. */
@@ -108,7 +103,7 @@ export class ClockFollower {
 
   /** Stops listening. The chosen source stays, for the next connection to look for. */
   stop(): void {
-    this.end?.();
+    this.end();
     this.missing = false;
   }
 }

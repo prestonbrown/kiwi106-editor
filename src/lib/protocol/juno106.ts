@@ -2,6 +2,7 @@
 //
 //   F0 41 <30 patch | 31 manual> <channel 0-15> <patch 0-127> <16 sliders> <switches 1> <switches 2> F7
 
+import { JUNO_TABLES } from './juno106Tables';
 import { PATCH_COUNT, PATCH_PARAM_BY_ID, PATCH_SIZE, PATCHES_PER_GROUP, setParam, setPatchName } from './patch';
 import type { ParsedSyx } from './syxfile';
 import { SYSEX_END, SYSEX_START, splitSysex } from './sysex';
@@ -24,7 +25,8 @@ const SLIDERS: readonly (readonly string[])[] = [
   ['vcfLfoAmount'],
   ['vcfKeyAmount'],
   ['vcaLevel'],
-  // The Juno has one envelope. Both Kiwi envelopes get it, and everything listens to ENV 1.
+  // The Juno has one envelope. Its attack is a straight line and the Kiwi's a curve, so no single setting suits both
+  // the filter and the volume. ENV 1 moves the filter, ENV 2 the volume, with a shorter attack.
   ['env1Attack', 'env2Attack'],
   ['env1Decay', 'env2Decay'],
   ['env1Sustain', 'env2Sustain'],
@@ -32,8 +34,68 @@ const SLIDERS: readonly (readonly string[])[] = [
   ['subLevel'],
 ];
 
-/** 7-bit slider to 12-bit parameter, the scale of Kiwitechnics' own Juno-style factory patches. */
+/** 7-bit slider to 12-bit parameter, for the sliders that have the same scale on both synths. */
 const SLIDER_SCALE = 32;
+
+/** Tables for the other sliders, measured on a Kiwi-106 against recordings of a Juno-106. */
+const TABLES: Readonly<Record<string, readonly number[]>> = {
+  ...JUNO_TABLES,
+  env1Attack: JUNO_TABLES.attack,
+  env2Attack: JUNO_TABLES.attack,
+  env2Release: JUNO_TABLES.env1Release,
+};
+
+const PWM_SLIDER = 3;
+const CUTOFF_SLIDER = 5;
+const ENV_SLIDER = 7;
+const VCF_LFO_SLIDER = 8;
+const KEY_SLIDER = 9;
+const ATTACK_SLIDER = 11;
+const DECAY_SLIDER = 12;
+const SUSTAIN_SLIDER = 13;
+
+/** Key follow turns around a lower note on the Juno. Taking this much cutoff off at full key follow makes up for it. */
+const KEY_CUTOFF = 286;
+const CUTOFF_OFFSET = 20;
+
+/** The narrowest pulse at 16', 8' and 4'. A Juno's is never quite square, and the Kiwi's gets closer to square on high notes. */
+const PULSE_MINIMUM = [120, 180, 240];
+
+/** From here on the Juno's LFO sweeps the filter further than the Kiwi's slider can. The mod wheel adds the rest. */
+const WIDE_SWEEP = JUNO_TABLES.vcfLfoAmount.indexOf(4095);
+
+/** `y0` up to `x0`, `y1` from `x1` on, and a straight line between them. */
+function ramp(x: number, x0: number, x1: number, y0: number, y1: number): number {
+  return y0 + (y1 - y0) * Math.max(0, Math.min(1, (x - x0) / (x1 - x0)));
+}
+
+/** The envelopes' attack and decay, where one slider alone does not decide them. */
+function envelopes(sliders: Uint8Array, inverted: boolean, gate: boolean): Record<string, number> {
+  const attack = sliders[ATTACK_SLIDER];
+  const decay = sliders[DECAY_SLIDER];
+  const sustain = sliders[SUSTAIN_SLIDER];
+  const time = JUNO_TABLES.attack[attack];
+  // The Kiwi's attack is a curve: the wider it opens the filter, the later the high overtones come. Upside down it closes the filter,
+  // and the moment it opens again has to come as late as on the Juno.
+  let filter = attack > 7 ? ramp(sliders[ENV_SLIDER], 26, 29, 0.88, 0.75) : 0.88;
+  if (inverted && attack > 7) filter = ramp(attack, 14, 58, 1.3, 1);
+  // A volume that falls again at once needs a longer attack to reach its top as late as on the Juno.
+  const volume = !gate && decay < 21 && sustain < 64 ? 1.43 : 0.6;
+  // On the Juno an attack of 1 or 2 is over at once. On the Kiwi it would hold the high overtones back.
+  const short = attack < 3;
+  const set: Record<string, number> = { env1Attack: short ? 0 : filter * time, env2Attack: short ? 0 : volume * time };
+  if (sustain === 127 && decay > 48) {
+    set.env1Decay = set.env2Decay = 0; // at full sustain a long decay is not heard, but on the Kiwi it delays the release
+  } else if (inverted && decay > 84) {
+    set.env1Decay = set.env2Decay = ramp(decay, 84, 108, JUNO_TABLES.env1Decay[84], 4095);
+  }
+  return Object.fromEntries(Object.entries(set).map(([id, value]) => [id, Math.min(4095, Math.round(value))]));
+}
+
+function cutoff(slider: number, key: number): number {
+  const value = slider * SLIDER_SCALE - (KEY_CUTOFF * key) / 127 + CUTOFF_OFFSET;
+  return Math.round(Math.max(0, Math.min(4095, value)));
+}
 
 /** Each switch: the Kiwi parameter and its value, read from the two switch bytes. */
 const SWITCHES: readonly (readonly [string, (sw1: number, sw2: number) => number])[] = [
@@ -47,9 +109,10 @@ const SWITCHES: readonly (readonly [string, (sw1: number, sw2: number) => number
   ['hpf', (_, sw2) => 3 - ((sw2 >> 3) & 3)], // stored upside down
 ];
 
-/** What a Juno patch does not store and is not simply zero (off, none, Poly 1, ENV 1) on the Kiwi. */
+/** What a Juno patch does not store and is not simply zero (off, none, Poly 1) on the Kiwi. */
 const FIXED: readonly (readonly [string, number])[] = [
   ['lfo1Wave', 1], // triangle
+  ['vcaEnvSelect', 1], // ENV 2
   // The bender and its LFO push, set as in Kiwitechnics' factory patches.
   ['dcoBendAmount', 4095],
   ['dcoBendLfoAmount', 512],
@@ -63,8 +126,20 @@ function convert(dump: Uint8Array): Uint8Array {
   setPatchName(patch, `Juno ${dump[2] === MANUAL_DUMP ? 'manual' : label}`);
   const set = (id: string, value: number) => setParam(patch, PATCH_PARAM_BY_ID.get(id)!, value);
   for (const [id, value] of FIXED) set(id, value);
-  SLIDERS.forEach((ids, i) => ids.forEach((id) => set(id, dump[5 + i] * SLIDER_SCALE)));
-  for (const [id, read] of SWITCHES) set(id, read(dump[21], dump[22]));
+  const sliders = dump.subarray(5, 5 + SLIDERS.length);
+  SLIDERS.forEach((ids, i) => ids.forEach((id) => set(id, TABLES[id]?.[sliders[i]] ?? sliders[i] * SLIDER_SCALE)));
+  set('vcfCutoff', cutoff(sliders[CUTOFF_SLIDER], sliders[KEY_SLIDER]));
+  if (sliders[VCF_LFO_SLIDER] > WIDE_SWEEP) {
+    set('mwVcf', 1);
+    set('mwDcoLfo', 0); // the wheel would bring vibrato as well
+  }
+  const switches = Object.fromEntries(SWITCHES.map(([id, read]) => [id, read(dump[21], dump[22])]));
+  for (const [id, value] of Object.entries(switches)) set(id, value);
+  if (switches.dcoPulse) {
+    set('pwmAmount', Math.max(PULSE_MINIMUM[switches.dcoRange], JUNO_TABLES.pwmAmount[sliders[PWM_SLIDER]]));
+  }
+  const shaped = envelopes(sliders, !!switches.vcfEnvPolarity, !!switches.vcaGate);
+  for (const [id, value] of Object.entries(shaped)) set(id, value);
   return patch;
 }
 

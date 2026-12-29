@@ -35,7 +35,7 @@ const SLIDERS = [
   ['vcfResonance'],
   ['vcfEnvAmount'],
   ['vcfLfoAmount'],
-  ['vcfKeyAmount'],
+  ['vcfKeyAmount', 'vcfCutoff'], // key follow also moves the cutoff
   ['vcaLevel'],
   ['env1Attack', 'env2Attack'],
   ['env1Decay', 'env2Decay'],
@@ -45,15 +45,35 @@ const SLIDERS = [
 ];
 
 describe('Juno-106 sliders', () => {
-  it.each(SLIDERS.map((ids, i) => [ids.join(' + '), i, ids] as const))('slider for %s', (_, i, ids) => {
-    for (const [byte, expected] of [[0, 0], [64, 2048], [127, 4064]]) {
-      const sliders = Array(16).fill(1);
-      sliders[i] = byte;
-      const data = one({ sliders });
-      for (const id of ids) expect(value(data, id)).toBe(expected);
-      // No other slider's parameter moves with it.
-      for (const other of SLIDERS.flat()) if (!ids.includes(other)) expect(value(data, other)).toBe(32);
+  it('each move their own settings and no others', () => {
+    const before = one({ sliders: Array(16).fill(30) });
+    SLIDERS.forEach((ids, i) => {
+      const sliders = Array(16).fill(30);
+      sliders[i] = 32;
+      const after = one({ sliders });
+      const moved = PATCH_PARAMS.filter((p) => getParam(after, p) !== getParam(before, p)).map((p) => p.id);
+      expect(moved.sort()).toEqual([...ids].sort());
+    });
+  });
+
+  it('give a filter sweep wider than the LFO slider to the mod wheel', () => {
+    const wheel = (vcfLfo: number) => {
+      const data = one({ sliders: Array(16).fill(0).with(8, vcfLfo) });
+      return [value(data, 'mwVcf'), value(data, 'mwDcoLfo')];
+    };
+    expect(wheel(32)).toEqual([0, 1]);
+    expect(wheel(38)).toEqual([1, 0]);
+  });
+
+  it('stay in range at both ends', () => {
+    const low = one();
+    const high = one({ sliders: Array(16).fill(127).with(13, 126) }); // full sustain leaves no use for the decay
+    for (const id of SLIDERS.flat()) {
+      expect(value(low, id)).toBeLessThan(value(high, id));
+      expect(value(high, id)).toBeLessThanOrEqual(4095);
     }
+    // The filter has to whistle by itself here: some factory patches have no other sound.
+    expect(value(high, 'vcfResonance')).toBeGreaterThanOrEqual(3900);
   });
 });
 
@@ -94,6 +114,13 @@ describe('what a Juno patch does not store', () => {
       ['dcoBendAmount', 4095],
       ['dcoBendLfoAmount', 512],
       ['mwDcoLfo', 1],
+      ['vcaEnvSelect', 1], // the volume has an envelope of its own
+      ['lfo1Rate', 72], // the slowest LFO of the Juno
+      ['vcfCutoff', 20],
+      ['env1Decay', 3],
+      ['env1Release', 3],
+      ['env2Decay', 3],
+      ['env2Release', 3],
     ]);
     const data = one();
     for (const p of PATCH_PARAMS) expect([p.id, getParam(data, p)]).toEqual([p.id, set.get(p.id) ?? 0]);

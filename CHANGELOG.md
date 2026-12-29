@@ -4,6 +4,16 @@ This project follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+## [0.3.1-beta.1] - 2026-12-29
+
+- Imported Juno-106 patches sound much closer to the original: envelopes, filter, LFO and pulse width are matched to recordings of a Juno-106.
+- Imported Juno-106 patches with a very wide filter sweep, such as Helicopter, send the mod wheel to the filter. Push it up for the full sweep.
+- The [manual](https://prestonbrown.github.io/kiwi106-editor/manual/#firmware) shows how to update the synth's firmware, step by step.
+- The desktop app passes a drum machine's clock on to the Kiwi more evenly.
+- Fixed: with firmware 2.07, the editor did not notice that memory protect was on, and a backup left out the list of global settings.
+- Fixed: storing a patch that has its sequencer on could change which sequence it loads.
+- Fixed: storing a patch, or reading or writing in the Library, could wipe a sequence being edited on the synth.
+
 ## [0.3.0-beta.2] - 2026-12-27
 
 - Library: choose several patches and drag them to swap or copy. Nothing is stored until you press **Write**, and **Undo** steps back.

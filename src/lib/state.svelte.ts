@@ -124,14 +124,17 @@ class AppState {
     inputId: () => this.inputId,
     sound: () => this.editBuffer,
     setGlobalParam: (def, value) => this.setGlobalParam(def, value),
-    play: (client, bytes) => this.play(client, bytes),
     fail: (e) => this.fail(e),
     note: (text) => this.note(text),
   });
   readonly library = new Library({
     client: () => this.client,
     jobRunning: () => this.jobRunning,
-    exclusive: (work) => this.exclusive(work),
+    exclusive: (work) =>
+      this.exclusive(() => (this.client ? this.keepingEditBuffers(this.client, work) : work())).catch((e) => {
+        // The job's own message says more; edits that were not put back have a notice of their own.
+        if (!this.error) this.fail(e);
+      }),
     putBack: () => this.resendSound(),
     rewritten: (index, data) => {
       if (index !== this.currentIndex || (data && sameBytes(data, this.editBuffer))) return;
@@ -201,6 +204,7 @@ class AppState {
 
   touch(): void {
     this.rev++;
+    this.clock.refresh();
   }
 
   /** Calls `listener` after another sound has taken over the edit buffer. */
@@ -663,7 +667,9 @@ class AppState {
     this.storing++;
     try {
       // Storing also loads the patch into the synth's edit buffer, so later edits follow it.
-      written = await this.afterNames(client, () => verifiedWrite(client, 'patch', index, sent));
+      const write = () => verifiedWrite(client, 'patch', index, sent);
+      const namesSequence = getParam(sent, PATCH_PARAM_BY_ID.get(SLOT_PARAM.sequence)!) > 0;
+      written = await this.afterNames(client, () => (namesSequence ? this.keepingEditBuffers(client, write) : write()));
       if (!written || this.client !== client) return false;
       if (!written.ok) {
         // The read back left the slot's sound playing.
@@ -980,20 +986,32 @@ class AppState {
   async slotJob(work: (client: KiwiClient) => Promise<Uint8Array | null>): Promise<void> {
     const client = this.client;
     if (!client || !this.canReadNames) return;
-    const synth = this.synthKey();
-    await this.exclusive(async () => {
-      const before = await saveEditBuffers(client);
-      this.savedBuffers = { ...before, synth };
-      try {
+    await this.exclusive(() =>
+      this.keepingEditBuffers(client, async () => {
         const current = await work(client);
         if (current && this.client === client && !this.dirty && !sameBytes(current, this.editBuffer)) this.replaceSound(current, this.currentIndex, false, 'person');
-      } finally {
-        if (this.client !== client) throw new Error(NOT_PUT_BACK);
-        await this.resendSound().catch((e) => this.fail(e));
-        await restoreEditBuffers(client, before);
-        this.savedBuffers = null;
-      }
-    });
+      }),
+    );
+  }
+
+  /**
+   * Runs work that has the synth load stored slots, then has it play the sound on screen again and puts
+   * back the pattern and sequence edit buffers. A stored patch loads the sequence it names when
+   * it is read. The settings must be held.
+   */
+  private async keepingEditBuffers<T>(client: KiwiClient, work: () => Promise<T>): Promise<T> {
+    // A copy still waiting to go back is older than what the synth holds, and stays the one to keep.
+    if (this.savedBuffers) return work();
+    const before = await saveEditBuffers(client);
+    this.savedBuffers = { ...before, synth: this.synthKey() };
+    try {
+      return await work();
+    } finally {
+      if (this.client !== client) throw new Error(NOT_PUT_BACK);
+      await this.resendSound().catch((e) => this.fail(e));
+      await restoreEditBuffers(client, before);
+      this.savedBuffers = null;
+    }
   }
 
   /** Sends the saved edit buffers to the synth they came from. */

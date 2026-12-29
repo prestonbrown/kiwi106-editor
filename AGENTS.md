@@ -36,7 +36,8 @@ People keep years of sounds in these machines. A careless message can lose them.
   `PatternDoc` know what the synth has and what is unsaved. `stepPlayer` sends each step's settings, `stepRecorder` takes
   keys. `editor.svelte.ts` ties them together, with undo.
 - `src/lib/ui/panel/`: controls drawn like the hardware. `ui/modern/`: the Modern view. `ui/sequence/`: the Sequence page.
-- `src-tauri/`: the desktop app and its MIDI ports.
+- `src-tauri/`: the desktop app and its MIDI ports. It relays a drum machine's clock itself (`relay.rs`). That and the browser's relay
+  (`src/lib/midi/clock.ts`) must behave alike: both run the cases in `clock-cases.json`.
 - `plugin/`: the VST3 and AU, in C++ with JUCE. It shows the same built editor in its window.
 
 ## Code

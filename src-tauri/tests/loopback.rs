@@ -7,7 +7,8 @@ use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
 use kiwi106_editor_lib::clock::now_ms;
-use kiwi106_editor_lib::midi::{Connections, Incoming, GONE, MAX_INPUTS};
+use kiwi106_editor_lib::midi::{Connections, Incoming, GONE, INPUT_GONE, MAX_INPUTS};
+use kiwi106_editor_lib::relay::ClockState;
 use midir::os::unix::{VirtualInput, VirtualOutput};
 use midir::{Ignore, MidiInput, MidiInputConnection, MidiOutput, MidiOutputConnection};
 
@@ -444,4 +445,270 @@ fn only_a_few_inputs_can_be_open_at_once() {
     assert!(connections.open_input(&id, true, |_| {}).is_err());
     connections.close(handles[0]);
     connections.open_input(&id, true, |_| {}).unwrap();
+}
+
+/// A virtual synth and drum machine, with the synth open and ready to be clocked.
+struct Rig {
+    /// What every port's name starts with.
+    name: String,
+    drums: Option<MidiOutputConnection>,
+    synth_out: Option<MidiOutputConnection>,
+    /// Held to keep the port there.
+    _synth_in: MidiInputConnection<()>,
+    received: Receiver<Vec<u8>>,
+    connections: Connections,
+    input: u32,
+    output: u32,
+    source: String,
+    states: Receiver<ClockState>,
+    clock: u32,
+}
+
+fn rig() -> Rig {
+    let name = unique();
+    let out = |port: &str| {
+        MidiOutput::new(&name)
+            .expect("ALSA sequencer")
+            .create_virtual(&format!("{name} {port}"))
+            .expect("virtual port")
+    };
+    let drums = out("drums");
+    let synth_out = out("synth out");
+    let mut input = MidiInput::new(&name).expect("ALSA sequencer");
+    input.ignore(Ignore::None);
+    let (tx, received) = channel();
+    let synth_in = input
+        .create_virtual(
+            &format!("{name} synth in"),
+            move |_, bytes, _| tx.send(bytes.to_vec()).unwrap(),
+            (),
+        )
+        .expect("virtual port");
+
+    let mut connections = Connections::new(Some(name.clone())).expect("ALSA sequencer");
+    let ports = connections.list();
+    let find = |ports: &[kiwi106_editor_lib::midi::Port], end: &str| {
+        let port = ports.iter().find(|p| p.name.ends_with(end));
+        port.unwrap_or_else(|| panic!("no {end} in {ports:?}"))
+            .id
+            .clone()
+    };
+    let source = find(&ports.inputs, "drums");
+    let input = connections
+        .open_input(&find(&ports.inputs, "synth out"), true, |_| {})
+        .unwrap();
+    let output = connections
+        .open_output(&find(&ports.outputs, "synth in"))
+        .unwrap();
+    let (tx, states) = channel();
+    let clock = connections
+        .start_clock(&source, input, output, 6, move |s| tx.send(s).unwrap())
+        .unwrap();
+    Rig {
+        name,
+        drums: Some(drums),
+        synth_out: Some(synth_out),
+        _synth_in: synth_in,
+        received,
+        connections,
+        input,
+        output,
+        source,
+        states,
+        clock,
+    }
+}
+
+impl Rig {
+    fn drum(&mut self, byte: u8) {
+        self.drums.as_mut().unwrap().send(&[byte]).unwrap();
+    }
+
+    fn synth_gets(&self) -> Vec<u8> {
+        self.received.recv_timeout(WAIT).expect("a message")
+    }
+
+    fn synth_gets_nothing(&self) -> bool {
+        self.received
+            .recv_timeout(Duration::from_millis(200))
+            .is_err()
+    }
+
+    /// Ticks evenly apart, and whether each reached the synth.
+    fn ticks(&mut self, n: usize) -> Vec<bool> {
+        (0..n)
+            .map(|_| {
+                std::thread::sleep(Duration::from_millis(50));
+                self.drum(0xf8);
+                self.received
+                    .recv_timeout(Duration::from_millis(100))
+                    .is_ok()
+            })
+            .collect()
+    }
+}
+
+#[test]
+fn clocks_the_synth_from_another_port_and_reports_the_beat() {
+    let _turn = turn();
+    let mut rig = rig();
+    rig.drum(0xfa);
+    rig.drum(0xf8);
+    assert_eq!(rig.synth_gets(), [0xfa]);
+    assert_eq!(rig.synth_gets(), [0xf8]);
+    for _ in 0..30 {
+        std::thread::sleep(Duration::from_millis(20));
+        rig.drum(0xf8);
+        assert_eq!(rig.synth_gets(), [0xf8]);
+    }
+    let running = std::iter::from_fn(|| rig.states.recv_timeout(WAIT).ok())
+        .find(|s| s.running)
+        .expect("a running clock");
+    let bpm = running.bpm.expect("a tempo");
+    assert!(bpm > 60.0 && bpm < 130.0, "{bpm}");
+    // The source falls silent.
+    let stopped = std::iter::from_fn(|| rig.states.recv_timeout(WAIT).ok())
+        .find(|s| !s.running)
+        .expect("a stopped clock");
+    assert_eq!(stopped, ClockState::default());
+}
+
+/// Notes that come two ticks after the beat, so that four ticks are held back.
+#[test]
+fn the_synths_arp_notes_hold_ticks_back() {
+    let _turn = turn();
+    let mut rig = rig();
+    rig.drum(0xfa);
+    rig.drum(0xf8);
+    assert_eq!(rig.synth_gets(), [0xfa]);
+    assert_eq!(rig.synth_gets(), [0xf8]);
+    let mut passed = Vec::new();
+    for count in [2, 6] {
+        passed.extend(rig.ticks(count));
+        std::thread::sleep(Duration::from_millis(5));
+        let note = [0x90, 60, 100];
+        rig.synth_out.as_mut().unwrap().send(&note).unwrap();
+    }
+    assert!(passed.iter().all(|&p| p), "{passed:?}");
+    let after = rig.ticks(10);
+    assert_eq!(after.iter().filter(|&&p| !p).count(), 4, "{after:?}");
+}
+
+#[test]
+fn an_arp_step_of_none_leaves_the_clock_alone() {
+    let _turn = turn();
+    let mut rig = rig();
+    rig.connections.set_clock_step(rig.clock, 0);
+    rig.drum(0xfa);
+    rig.drum(0xf8);
+    assert_eq!(rig.synth_gets(), [0xfa]);
+    assert_eq!(rig.synth_gets(), [0xf8]);
+    for count in [2, 6] {
+        rig.ticks(count);
+        std::thread::sleep(Duration::from_millis(5));
+        let note = [0x90, 60, 100];
+        rig.synth_out.as_mut().unwrap().send(&note).unwrap();
+    }
+    let after = rig.ticks(10);
+    assert!(after.iter().all(|&p| p), "{after:?}");
+}
+
+#[test]
+fn a_closed_clock_sends_nothing_and_a_new_one_replaces_the_old() {
+    let _turn = turn();
+    let mut rig = rig();
+    // Each new one takes the place of the last, however many are asked for.
+    for _ in 0..4 {
+        let (input, output, source) = (rig.input, rig.output, rig.source.clone());
+        rig.clock = rig
+            .connections
+            .start_clock(&source, input, output, 6, |_| {})
+            .unwrap();
+    }
+    rig.drum(0xfa);
+    rig.drum(0xf8);
+    assert_eq!(rig.synth_gets(), [0xfa]);
+    assert_eq!(rig.synth_gets(), [0xf8]);
+    assert!(rig.synth_gets_nothing(), "one clock only");
+    rig.connections.close(rig.clock);
+    rig.drum(0xf8);
+    assert!(rig.synth_gets_nothing());
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_clock_whose_source_goes_is_reported() {
+    let _turn = turn();
+    let mut rig = rig();
+    rig.drums = None;
+    assert_eq!(rig.connections.reap(), [rig.clock]);
+}
+
+/// Losing either of the synth's ports ends the clock, and only that port is reported.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_clock_ends_with_the_synths_port() {
+    let _turn = turn();
+    let mut rig = rig();
+    rig.synth_out = None;
+    assert_eq!(rig.connections.reap(), [rig.input]);
+    rig.drum(0xfa);
+    rig.drum(0xf8);
+    assert!(rig.synth_gets_nothing());
+}
+
+/// The page resumes a source on this answer.
+#[test]
+fn a_clock_from_a_source_that_is_not_there_says_it_is_gone() {
+    let _turn = turn();
+    let mut rig = rig();
+    let (input, output) = (rig.input, rig.output);
+    let started = rig
+        .connections
+        .start_clock("999:0", input, output, 6, |_| {});
+    assert_eq!(started, Err(INPUT_GONE.to_string()));
+}
+
+#[test]
+fn closing_the_synth_ends_the_clock() {
+    let _turn = turn();
+    let mut rig = rig();
+    rig.connections.close(rig.output);
+    rig.drum(0xfa);
+    rig.drum(0xf8);
+    assert!(rig.synth_gets_nothing());
+}
+
+/// The clock source's port is opened without SysEx, so a dump cut off there holds no tick back.
+#[cfg(target_os = "linux")]
+#[test]
+fn an_unfinished_dump_from_the_source_holds_no_tick_back() {
+    let _turn = turn();
+    use alsa::seq::{EvQueueControl, Event, EventType};
+
+    let mut rig = rig();
+    // A source that can send part of a dump.
+    let device = Device::new(&rig.name);
+    let ports = rig.connections.list();
+    let source = ports.inputs.iter().find(|p| p.name.ends_with(" port"));
+    let source = source.expect("the new source").id.clone();
+    rig.connections
+        .start_clock(&source, rig.input, rig.output, 6, |_| {})
+        .unwrap();
+
+    let emit = |mut ev: Event| {
+        ev.set_source(0);
+        ev.set_subs();
+        ev.set_direct();
+        device.seq.event_output_direct(&mut ev).unwrap();
+    };
+    let real_time = EvQueueControl {
+        queue: 0,
+        value: (),
+    };
+    emit(Event::new_ext(EventType::Sysex, &sysex(1700)[..256]));
+    emit(Event::new(EventType::Start, &real_time));
+    emit(Event::new(EventType::Clock, &real_time));
+    assert_eq!(rig.synth_gets(), [0xfa]);
+    assert_eq!(rig.synth_gets(), [0xf8]);
 }

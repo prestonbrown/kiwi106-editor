@@ -1,0 +1,537 @@
+{
+  "tickMs": 21,
+  "cases": [
+    {
+      "name": "starts on the tick just before a kick",
+      "steps": [
+        {"ticks": 5},
+        {"sent": []},
+        {"running": false},
+        {"in": [153, 36, 80], "after": 7},
+        {"sent": [250, 248]},
+        {"running": true, "count": 0},
+        {"ticks": 2},
+        {"sent": [248, 248]},
+        {"count": 2}
+      ]
+    },
+    {
+      "name": "starts on the coming tick when the kick runs ahead of it",
+      "steps": [
+        {"ticks": 5},
+        {"in": [153, 36, 80], "after": 18},
+        {"sent": []},
+        {"ticks": 1},
+        {"sent": [250, 248]}
+      ]
+    },
+    {
+      "name": "starts over on the tick after a Start",
+      "steps": [
+        {"ticks": 5},
+        {"in": [153, 36, 80], "after": 2},
+        {"ticks": 10},
+        {"in": [250], "after": 5},
+        {"running": false},
+        {"clear": true},
+        {"ticks": 2},
+        {"sent": [250, 248, 248]},
+        {"count": 1}
+      ]
+    },
+    {
+      "name": "starts over on the tick after a Continue",
+      "steps": [
+        {"ticks": 5},
+        {"in": [153, 36, 80], "after": 2},
+        {"ticks": 10},
+        {"in": [251], "after": 5},
+        {"clear": true},
+        {"ticks": 2},
+        {"sent": [250, 248, 248]},
+        {"count": 1}
+      ]
+    },
+    {
+      "name": "passes on nothing but clock and transport",
+      "steps": [
+        {"ticks": 3},
+        {"in": [153, 36, 80], "after": 2},
+        {"clear": true},
+        {"in": [153, 38, 100], "after": 0},
+        {"in": [153, 36, 0], "after": 0},
+        {"in": [240, 126, 247], "after": 0},
+        {"in": [254], "after": 0},
+        {"in": [176, 36, 80], "after": 0},
+        {"sent": []},
+        {"in": [252], "after": 0},
+        {"sent": [252]},
+        {"running": true},
+        {"ticks": 1},
+        {"sent": [248]}
+      ]
+    },
+    {
+      "name": "a kick on any channel counts",
+      "steps": [
+        {"ticks": 5},
+        {"in": [144, 36, 1], "after": 2},
+        {"sent": [250, 248]}
+      ]
+    },
+    {
+      "name": "a released kick or another drum starts nothing",
+      "steps": [
+        {"ticks": 5},
+        {"in": [153, 36, 0], "after": 2},
+        {"in": [153, 38, 80], "after": 2},
+        {"in": [137, 36, 80], "after": 2},
+        {"sent": []},
+        {"ticks": 1},
+        {"sent": []}
+      ]
+    },
+    {
+      "name": "a kick before two ticks have passed is ignored",
+      "steps": [
+        {"ticks": 1},
+        {"in": [153, 36, 80], "after": 2},
+        {"sent": []},
+        {"ticks": 3},
+        {"sent": []}
+      ]
+    },
+    {
+      "name": "a kick while running changes nothing",
+      "steps": [
+        {"ticks": 5},
+        {"in": [153, 36, 80], "after": 2},
+        {"ticks": 3},
+        {"clear": true},
+        {"in": [153, 36, 80], "after": 2},
+        {"sent": []},
+        {"ticks": 1},
+        {"sent": [248]},
+        {"count": 4}
+      ]
+    },
+    {
+      "name": "starts anyway when no kick ever comes",
+      "steps": [
+        {"ticks": 191},
+        {"sent": []},
+        {"ticks": 1},
+        {"sent": [250, 248]}
+      ]
+    },
+    {
+      "name": "lines up again after the clock drops out",
+      "steps": [
+        {"ticks": 5},
+        {"in": [153, 36, 80], "after": 2},
+        {"wait": 2000},
+        {"clear": true},
+        {"ticks": 3},
+        {"sent": []},
+        {"running": false},
+        {"in": [153, 36, 80], "after": 2},
+        {"sent": [250, 248]}
+      ]
+    },
+    {
+      "name": "a silence of just under half a second is not a drop-out",
+      "steps": [
+        {"ticks": 5},
+        {"in": [153, 36, 80], "after": 2},
+        {"wait": 479},
+        {"clear": true},
+        {"ticks": 1},
+        {"sent": [248]},
+        {"running": true}
+      ]
+    },
+    {
+      "name": "a silence of just over half a second is a drop-out",
+      "steps": [
+        {"ticks": 5},
+        {"in": [153, 36, 80], "after": 2},
+        {"wait": 480},
+        {"clear": true},
+        {"ticks": 1},
+        {"sent": []},
+        {"running": false, "bpm": null}
+      ]
+    },
+    {
+      "name": "reads the tempo and follows a change within two beats",
+      "steps": [
+        {"ticks": 24},
+        {"bpm": null},
+        {"ticks": 48, "tempo": 119},
+        {"bpm": 119},
+        {"ticks": 49, "tempo": 134},
+        {"bpm": 134}
+      ]
+    },
+    {
+      "name": "has a tempo after one beat",
+      "steps": [
+        {"ticks": 25},
+        {"bpm": 119.048}
+      ]
+    },
+    {
+      "name": "the beat light goes on at the beat and off half way",
+      "steps": [
+        {"ticks": 5},
+        {"beat": null},
+        {"in": [153, 36, 80], "after": 2},
+        {"beat": true},
+        {"ticks": 1},
+        {"beat": null},
+        {"ticks": 11},
+        {"beat": false},
+        {"ticks": 12},
+        {"beat": true},
+        {"in": [250], "after": 2},
+        {"beat": null}
+      ]
+    },
+    {
+      "name": "brings an arpeggio that starts 0 ticks out onto the beat",
+      "steps": [
+        {"ticks": 5},
+        {"in": [153, 36, 80], "after": 2},
+        {"arp": {"from": 0, "ticks": 72, "landed": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}}
+      ]
+    },
+    {
+      "name": "brings an arpeggio that starts 1 ticks out onto the beat",
+      "steps": [
+        {"ticks": 5},
+        {"in": [153, 36, 80], "after": 2},
+        {"arp": {"from": 1, "ticks": 72, "landed": [5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}}
+      ]
+    },
+    {
+      "name": "brings an arpeggio that starts 2 ticks out onto the beat",
+      "steps": [
+        {"ticks": 5},
+        {"in": [153, 36, 80], "after": 2},
+        {"arp": {"from": 2, "ticks": 72, "landed": [4, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}}
+      ]
+    },
+    {
+      "name": "brings an arpeggio that starts 3 ticks out onto the beat",
+      "steps": [
+        {"ticks": 5},
+        {"in": [153, 36, 80], "after": 2},
+        {"arp": {"from": 3, "ticks": 72, "landed": [3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}}
+      ]
+    },
+    {
+      "name": "brings an arpeggio that starts 4 ticks out onto the beat",
+      "steps": [
+        {"ticks": 5},
+        {"in": [153, 36, 80], "after": 2},
+        {"arp": {"from": 4, "ticks": 72, "landed": [2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}}
+      ]
+    },
+    {
+      "name": "brings an arpeggio that starts 5 ticks out onto the beat",
+      "steps": [
+        {"ticks": 5},
+        {"in": [153, 36, 80], "after": 2},
+        {"arp": {"from": 5, "ticks": 72, "landed": [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}}
+      ]
+    },
+    {
+      "name": "recovers when the synth misses a tick",
+      "steps": [
+        {"ticks": 5},
+        {"in": [153, 36, 80], "after": 2},
+        {"arp": {"from": 0, "ticks": 120, "lose": 60, "landed": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0]}}
+      ]
+    },
+    {
+      "name": "lines up an arpeggio stepping every 3 ticks",
+      "steps": [
+        {"ticks": 5},
+        {"in": [153, 36, 80], "after": 2},
+        {"arp": {"from": 2, "ticks": 36, "step": 3, "landed": [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}}
+      ]
+    },
+    {
+      "name": "lines up an arpeggio stepping every 8 ticks",
+      "steps": [
+        {"ticks": 5},
+        {"in": [153, 36, 80], "after": 2},
+        {"arp": {"from": 5, "ticks": 96, "step": 8, "landed": [3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}}
+      ]
+    },
+    {
+      "name": "lines up an arpeggio stepping every 12 ticks",
+      "steps": [
+        {"ticks": 5},
+        {"in": [153, 36, 80], "after": 2},
+        {"arp": {"from": 7, "ticks": 144, "step": 12, "landed": [5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}}
+      ]
+    },
+    {
+      "name": "lines up an arpeggio stepping every 24 ticks",
+      "steps": [
+        {"ticks": 5},
+        {"in": [153, 36, 80], "after": 2},
+        {"arp": {"from": 13, "ticks": 288, "step": 24, "landed": [11, 11, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}}
+      ]
+    },
+    {
+      "name": "lines up an arpeggio stepping every 48 ticks",
+      "steps": [
+        {"ticks": 5},
+        {"in": [153, 36, 80], "after": 2},
+        {"arp": {"from": 25, "ticks": 576, "step": 48, "landed": [23, 23, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}}
+      ]
+    },
+    {
+      "name": "leaves the clock alone for notes that agree on nothing",
+      "steps": [
+        {"ticks": 5},
+        {"in": [153, 36, 80], "after": 2},
+        {"clear": true},
+        {"ticks": 1},
+        {"sent": [248]},
+        {"note": {"after": 5, "step": 6}},
+        {"clear": true},
+        {"ticks": 1},
+        {"sent": [248]},
+        {"note": {"after": 5, "step": 6}},
+        {"clear": true},
+        {"ticks": 1},
+        {"sent": [248]},
+        {"note": {"after": 5, "step": 6}},
+        {"clear": true},
+        {"ticks": 1},
+        {"sent": [248]},
+        {"note": {"after": 5, "step": 6}},
+        {"clear": true},
+        {"ticks": 1},
+        {"sent": [248]},
+        {"note": {"after": 5, "step": 6}},
+        {"clear": true},
+        {"ticks": 1},
+        {"sent": [248]},
+        {"note": {"after": 5, "step": 6}},
+        {"clear": true},
+        {"ticks": 1},
+        {"sent": [248]},
+        {"note": {"after": 5, "step": 6}},
+        {"clear": true},
+        {"ticks": 1},
+        {"sent": [248]},
+        {"note": {"after": 5, "step": 6}},
+        {"clear": true},
+        {"ticks": 1},
+        {"sent": [248]},
+        {"note": {"after": 5, "step": 6}},
+        {"clear": true},
+        {"ticks": 1},
+        {"sent": [248]},
+        {"note": {"after": 5, "step": 6}},
+        {"clear": true},
+        {"ticks": 1},
+        {"sent": [248]},
+        {"note": {"after": 5, "step": 6}},
+        {"clear": true},
+        {"ticks": 1},
+        {"sent": [248]},
+        {"note": {"after": 5, "step": 6}}
+      ]
+    },
+    {
+      "name": "holds back ticks after two notes late by the same amount",
+      "steps": [
+        {"ticks": 5},
+        {"in": [153, 36, 80], "after": 2},
+        {"ticks": 7},
+        {"note": {"after": 5, "step": 6}},
+        {"ticks": 6},
+        {"note": {"after": 5, "step": 6}},
+        {"clear": true},
+        {"ticks": 5},
+        {"sent": []},
+        {"ticks": 2},
+        {"sent": [248, 248]}
+      ]
+    },
+    {
+      "name": "takes no notice of notes while holding",
+      "steps": [
+        {"ticks": 5},
+        {"in": [153, 36, 80], "after": 2},
+        {"ticks": 7},
+        {"note": {"after": 5, "step": 6}},
+        {"ticks": 6},
+        {"note": {"after": 5, "step": 6}},
+        {"ticks": 1},
+        {"note": {"after": 5, "step": 6}},
+        {"note": {"after": 5, "step": 6}},
+        {"clear": true},
+        {"ticks": 4},
+        {"sent": []},
+        {"ticks": 2},
+        {"sent": [248, 248]}
+      ]
+    },
+    {
+      "name": "a restart drops what was being held back",
+      "steps": [
+        {"ticks": 5},
+        {"in": [153, 36, 80], "after": 2},
+        {"ticks": 7},
+        {"note": {"after": 5, "step": 6}},
+        {"ticks": 6},
+        {"note": {"after": 5, "step": 6}},
+        {"in": [250], "after": 2},
+        {"clear": true},
+        {"ticks": 3},
+        {"sent": [250, 248, 248, 248]}
+      ]
+    },
+    {
+      "name": "notes before the start are ignored",
+      "steps": [
+        {"ticks": 7},
+        {"note": {"after": 5, "step": 6}},
+        {"ticks": 6},
+        {"note": {"after": 5, "step": 6}},
+        {"in": [153, 36, 80], "after": 2},
+        {"clear": true},
+        {"ticks": 3},
+        {"sent": [248, 248, 248]}
+      ]
+    },
+    {
+      "name": "two ticks arriving together give no tick length to judge a note by",
+      "steps": [
+        {"ticks": 5},
+        {"in": [153, 36, 80], "after": 2},
+        {"ticks": 7},
+        {"note": {"after": 5, "step": 6}},
+        {"ticks": 1, "ms": 0},
+        {"note": {"after": 5, "step": 6}},
+        {"ticks": 5},
+        {"note": {"after": 5, "step": 6}},
+        {"clear": true},
+        {"ticks": 2},
+        {"sent": [248, 248]}
+      ]
+    },
+    {
+      "name": "a note 1 ms after a tick belongs to that tick",
+      "steps": [
+        {"ticks": 5},
+        {"in": [153, 36, 80], "after": 2},
+        {"ticks": 7},
+        {"note": {"after": 1, "step": 6}},
+        {"ticks": 6},
+        {"note": {"after": 1, "step": 6}},
+        {"clear": true},
+        {"ticks": 8},
+        {"sent": [248, 248, 248]}
+      ]
+    },
+    {
+      "name": "a note 14 ms after a tick still belongs to that tick",
+      "steps": [
+        {"ticks": 5},
+        {"in": [153, 36, 80], "after": 2},
+        {"ticks": 7},
+        {"note": {"after": 14, "step": 6}},
+        {"ticks": 6},
+        {"note": {"after": 14, "step": 6}},
+        {"clear": true},
+        {"ticks": 8},
+        {"sent": [248, 248, 248]}
+      ]
+    },
+    {
+      "name": "a note 17 ms after a tick belongs to the next one",
+      "steps": [
+        {"ticks": 5},
+        {"in": [153, 36, 80], "after": 2},
+        {"ticks": 7},
+        {"note": {"after": 17, "step": 6}},
+        {"ticks": 6},
+        {"note": {"after": 17, "step": 6}},
+        {"clear": true},
+        {"ticks": 8},
+        {"sent": [248, 248, 248, 248]}
+      ]
+    },
+    {
+      "name": "a note exactly between two ticks belongs to the later one",
+      "steps": [
+        {"ticks": 5},
+        {"in": [153, 36, 80], "after": 2},
+        {"ticks": 7},
+        {"note": {"after": -5.5, "step": 6}},
+        {"ticks": 6},
+        {"note": {"after": -5.5, "step": 6}},
+        {"clear": true},
+        {"ticks": 8},
+        {"sent": [248, 248, 248]}
+      ]
+    },
+    {
+      "name": "a kick that starts the clock after a Start leaves no start pending",
+      "steps": [
+        {"ticks": 5},
+        {"in": [250], "after": 2},
+        {"in": [153, 36, 80], "after": 2},
+        {"sent": [250, 248]},
+        {"wait": 2000},
+        {"ticks": 3},
+        {"sent": []}
+      ]
+    },
+    {
+      "name": "a restart forgets the late notes counted so far",
+      "steps": [
+        {"ticks": 5},
+        {"in": [153, 36, 80], "after": 2},
+        {"ticks": 7},
+        {"note": {"after": 5, "step": 6}},
+        {"in": [250], "after": 2},
+        {"ticks": 8},
+        {"note": {"after": 5, "step": 6}},
+        {"clear": true},
+        {"ticks": 8},
+        {"sent": [248, 248, 248, 248, 248, 248, 248, 248]}
+      ]
+    },
+    {
+      "name": "ticks before a drop-out do not count towards starting anyway",
+      "steps": [
+        {"ticks": 100},
+        {"wait": 2000},
+        {"ticks": 191},
+        {"sent": []},
+        {"ticks": 1},
+        {"sent": [250, 248]}
+      ]
+    },
+    {
+      "name": "the tempo is read afresh after a drop-out",
+      "steps": [
+        {"ticks": 5},
+        {"in": [153, 36, 80], "after": 2},
+        {"ticks": 30},
+        {"bpm": 119.048},
+        {"wait": 2000},
+        {"ticks": 1},
+        {"bpm": null}
+      ]
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 // stored patch ($06), pattern ($08) and sequence ($0a). The global settings ($02) are left out: the synth
 // scrambles its settings when sent the whole block, and any SysEx tool may send a whole file.
 
-import { GLOBAL_SIZE } from './global';
+import { isGlobalSize } from './global';
 import { getPatchName, PATCH_COUNT, PATCH_SIZE, patchAddress, patchWords, PATCHES_PER_BANK } from './patch';
 import { decodePattern, decodeSequence, PATTERN_SIZE, SEQUENCE_SIZE, SLOT_COUNT } from './sequence';
 import { buildMessage, Cmd, concatBytes, parseMessage, SYSEX_END, SYSEX_START } from './sysex';
@@ -84,7 +84,7 @@ function add(backup: Backup, raw: Uint8Array): void {
   const m = parseMessage(raw);
   if (!m) throw new Error(FOREIGN);
   if (m.cmd === Cmd.GlobalDump) {
-    if (m.data.length !== GLOBAL_SIZE) throw new Error(DAMAGED);
+    if (!isGlobalSize(m.data.length)) throw new Error(DAMAGED);
     backup.holdsGlobals = true;
     return;
   }

@@ -4,6 +4,7 @@ pub mod clock;
 mod close;
 pub mod midi;
 mod monitor;
+pub mod relay;
 pub mod split;
 
 mod app;

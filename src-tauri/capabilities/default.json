@@ -11,6 +11,8 @@
     "allow-midi-open-output",
     "allow-midi-send",
     "allow-midi-close",
+    "allow-midi-clock-start",
+    "allow-midi-clock-step",
     "allow-midi-reset",
     "allow-close-watch",
     "allow-close-hold",

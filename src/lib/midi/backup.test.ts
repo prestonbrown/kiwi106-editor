@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildBackup, parseBackup, STORED, STORED_KINDS, type StoredKind } from '../protocol/backup';
-import { newPatch, PATCH_COUNT } from '../protocol/patch';
+import { newPatch, PATCH_COUNT, PATCH_PARAM_BY_ID, setParam } from '../protocol/patch';
 import { decodePattern, encodePattern, PATTERN_SIZE, SEQUENCE_SIZE, SLOT_COUNT } from '../protocol/sequence';
 import { buildMessage, Cmd, parseMessage, splitSysex } from '../protocol/sysex';
 import { readBackup, type RestoreHooks, writeBackup } from './backup';
@@ -169,6 +169,18 @@ describe('restore checks', () => {
     for (const i of [...backup.patch.keys()]) if (i >= 8) backup.patch.delete(i);
     return backup;
   }
+
+  it('stores the sequence a patch names, whichever is loaded', async () => {
+    const backup = await small();
+    for (const [i, slot] of [[1, 3], [2, 8], [4, 5]]) {
+      setParam(backup.patch.get(i)!, PATCH_PARAM_BY_ID.get('seqEnable')!, 1);
+      setParam(backup.patch.get(i)!, PATCH_PARAM_BY_ID.get('loadSequence')!, slot);
+    }
+    const target = new VirtualKiwi();
+    const result = await writeBackup(connect(target), backup, ['patch'], hooks());
+    expect(result).toMatchObject({ verified: 8, differ: [] });
+    expect([1, 2, 4].map((i) => target.patches[i][0x57])).toEqual([3, 8, 5]);
+  });
 
   it('names the slots that read back different', async () => {
     const backup = await small();

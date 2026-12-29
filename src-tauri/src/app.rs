@@ -12,6 +12,7 @@ use tauri::{Manager, State, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use crate::clock;
 use crate::close::{Answer, CloseGate, LIMIT};
 use crate::midi::{Connections, Incoming, Lister, PortList};
+use crate::relay::ClockState;
 
 /// How often ports are checked for a device plugged in or pulled out.
 const WATCH_EVERY: Duration = Duration::from_millis(250);
@@ -102,6 +103,32 @@ fn midi_send(midi: State<Midi>, handle: u32, bytes: Vec<u8>) -> Result<(), Strin
 #[tauri::command]
 fn midi_close(midi: State<Midi>, handle: u32) {
     locked(&midi.0).close(handle);
+}
+
+/// Clocks the synth, open on `input` and `output`, from the port `source`. The answer is
+/// closed like any other handle.
+#[tauri::command]
+fn midi_clock_start(
+    midi: State<Midi>,
+    source: String,
+    input: u32,
+    output: u32,
+    arp_step: u32,
+    on_state: Channel<ClockState>,
+) -> Result<u32, String> {
+    locked(&midi.0).start_clock(&source, input, output, arp_step, move |state| {
+        if let Err(e) = on_state.send(state) {
+            eprintln!(
+                "{:.3} MIDI clock state not delivered to the page: {e}",
+                clock::now_ms()
+            );
+        }
+    })
+}
+
+#[tauri::command]
+fn midi_clock_step(midi: State<Midi>, handle: u32, arp_step: u32) {
+    locked(&midi.0).set_clock_step(handle, arp_step);
 }
 
 /// Closes everything a previous load of the page left open.
@@ -203,6 +230,8 @@ pub fn run() {
             midi_open_output,
             midi_send,
             midi_close,
+            midi_clock_start,
+            midi_clock_step,
             midi_reset,
             close_watch,
             close_hold,

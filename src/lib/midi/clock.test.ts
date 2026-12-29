@@ -1,113 +1,78 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { ClockRelay } from './clock';
+// The same cases drive the Rust relay (src-tauri/src/relay.rs), so the two behave alike.
+import shared from './clock-cases.json';
 
-const TICK_MS = 21;
-let sent: number[];
-let relay: ClockRelay;
-let now: number;
-
-beforeEach(() => {
-  sent = [];
-  now = 1000;
-  relay = new ClockRelay((b) => sent.push(...b));
-});
-
-function ticks(n: number, ms = TICK_MS) {
-  for (let i = 0; i < n; i++) relay.handle([0xf8], (now += ms));
+interface Arp {
+  /** The arpeggiator's own tick count when the case begins. */
+  from: number;
+  ticks: number;
+  step?: number;
+  /** The source tick that never reaches the synth. */
+  lose?: number;
+  /** Where each note fell, in ticks after the beat. */
+  landed: number[];
 }
-const kick = (afterTick: number) => relay.handle([0x99, 36, 80], now + afterTick);
 
-describe('ClockRelay', () => {
-  it('starts on the tick just before a kick', () => {
-    ticks(5);
-    expect(sent).toEqual([]);
-    kick(7);
-    expect(sent).toEqual([0xfa, 0xf8]);
-    ticks(2);
-    expect(sent).toEqual([0xfa, 0xf8, 0xf8, 0xf8]);
-  });
+interface Step {
+  ticks?: number;
+  ms?: number;
+  tempo?: number;
+  wait?: number;
+  in?: number[];
+  after?: number;
+  note?: { after: number; step: number };
+  arp?: Arp;
+  clear?: boolean;
+  sent?: number[];
+  count?: number;
+  running?: boolean;
+  bpm?: number | null;
+  beat?: boolean | null;
+}
 
-  it('starts on the coming tick when the kick runs ahead of it', () => {
-    ticks(5);
-    kick(18);
-    expect(sent).toEqual([]);
-    ticks(1);
-    expect(sent).toEqual([0xfa, 0xf8]);
-  });
+function run(steps: Step[]) {
+  const sent: number[] = [];
+  const relay = new ClockRelay((b) => sent.push(...b));
+  let now = 1000;
+  const tick = (ms: number) => relay.handle([0xf8], (now += ms));
 
-  it('starts over on the tick after a Start', () => {
-    ticks(5);
-    kick(2);
-    ticks(10);
-    relay.handle([0xfa], now + 5);
-    sent = [];
-    ticks(2);
-    expect(sent).toEqual([0xfa, 0xf8, 0xf8]);
-    expect(relay.count).toBe(1);
-  });
-
-  it('passes on nothing but clock and transport', () => {
-    ticks(3);
-    kick(2);
-    sent = [];
-    relay.handle([0x99, 38, 100], now);
-    relay.handle([0x99, 36, 0], now);
-    relay.handle([0xf0, 0x7e, 0xf7], now);
-    relay.handle([0xfe], now);
-    expect(sent).toEqual([]);
-    relay.handle([0xfc], now);
-    expect(sent).toEqual([0xfc]);
-  });
-
-  it('lines up again after the clock drops out', () => {
-    ticks(5);
-    kick(2);
-    now += 2000;
-    sent = [];
-    ticks(3);
-    expect(sent).toEqual([]);
-    kick(2);
-    expect(sent).toEqual([0xfa, 0xf8]);
-  });
-
-  it('reads the tempo and follows a change within two beats', () => {
-    ticks(24);
-    expect(relay.bpm).toBeNull();
-    ticks(48, 60000 / 24 / 119);
-    expect(relay.bpm).toBeCloseTo(119, 1);
-    ticks(49, 60000 / 24 / 134);
-    expect(relay.bpm).toBeCloseTo(134, 1);
-  });
-
-  // An arpeggiator that steps on every sixth tick it is sent, starting from whatever count it happens to hold.
-  function arpeggiate(startCount: number, sourceTicks: number, lose = -1) {
-    let heard = startCount;
+  // An arpeggiator that steps on every `step`th tick it is sent, starting from whatever count it holds.
+  function arpeggiate({ from, ticks, step = 6, lose }: Arp): number[] {
+    let heard = from;
     const landed: number[] = [];
-    for (let i = 0; i < sourceTicks; i++) {
-      sent = [];
-      ticks(1);
+    for (let i = 0; i < ticks; i++) {
+      sent.length = 0;
+      tick(shared.tickMs);
       if (i === lose || !sent.includes(0xf8)) continue;
-      if (++heard % 6 === 0) {
-        landed.push(relay.count % 6);
-        relay.arpNote(now + 5, 6);
+      if (++heard % step === 0) {
+        landed.push(relay.count % step);
+        relay.arpNote(now + 5, step);
       }
     }
     return landed;
   }
 
-  it.each([0, 1, 2, 3, 4, 5])('brings an arpeggio that starts %i ticks out onto the beat', (startCount) => {
-    ticks(5);
-    kick(2);
-    const landed = arpeggiate(startCount, 72);
-    expect(landed.slice(3).every((p) => p === 0)).toBe(true);
-    expect(landed.length).toBeGreaterThan(8);
+  steps.forEach((s, i) => {
+    const where = `step ${i}`;
+    if (s.ticks !== undefined) {
+      const ms = s.tempo ? 60000 / 24 / s.tempo : (s.ms ?? shared.tickMs);
+      for (let n = 0; n < s.ticks; n++) tick(ms);
+    }
+    if (s.wait !== undefined) now += s.wait;
+    if (s.in) relay.handle(s.in, now + (s.after ?? 0));
+    if (s.note) relay.arpNote(now + s.note.after, s.note.step);
+    if (s.arp) expect(arpeggiate(s.arp), where).toEqual(s.arp.landed);
+    if (s.clear) sent.length = 0;
+    if (s.sent) expect(sent.splice(0), where).toEqual(s.sent);
+    if (s.count !== undefined) expect(relay.count, where).toBe(s.count);
+    if (s.running !== undefined) expect(relay.running, where).toBe(s.running);
+    if (s.bpm === null) expect(relay.bpm, where).toBeNull();
+    else if (s.bpm !== undefined) expect(relay.bpm, where).toBeCloseTo(s.bpm, 1);
+    if (s.beat !== undefined) expect(relay.beatEdge, where).toBe(s.beat);
   });
+}
 
-  it('recovers when the synth misses a tick', () => {
-    ticks(5);
-    kick(2);
-    const landed = arpeggiate(0, 120, 60);
-    expect(landed.slice(-5)).toEqual([0, 0, 0, 0, 0]);
-  });
-
+describe('ClockRelay', () => {
+  it.each(shared.cases)('$name', ({ steps }) => run(steps as Step[]));
 });

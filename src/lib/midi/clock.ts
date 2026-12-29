@@ -64,6 +64,12 @@ export class ClockRelay {
     return t.length > TICKS_PER_BEAT ? (60000 * (t.length - 1)) / TICKS_PER_BEAT / (t[t.length - 1] - t[0]) : null;
   }
 
+  /** Whether the latest tick turned the beat light on or off, or null if it did neither. */
+  get beatEdge(): boolean | null {
+    const step = this.count % TICKS_PER_BEAT;
+    return this.running && (step === 0 || step === TICKS_PER_BEAT / 2) ? step === 0 : null;
+  }
+
   private tick(at: number): void {
     const last = this.times[this.times.length - 1];
     if (last !== undefined && at - last > LOST_MS) {

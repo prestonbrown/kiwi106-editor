@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type Backend, NativeMidiPorts, pageOffset } from './native';
 import { PortGoneError } from './transport';
 import { DIN_BYTES_PER_SECOND } from './transport';
+import { SimTransport, VirtualKiwi } from './simulator';
 
 type Receive = (value: unknown) => void;
 
@@ -55,8 +56,20 @@ class FakeBackend implements Backend {
         if ((args.bytes as number[]).length) this.sent.push(args.bytes as number[]);
       },
       midi_close: () => void this.closed.push(args.handle as number),
+      midi_clock_start: () => {
+        this.clock = args.onState as Receive;
+        return this.next++;
+      },
+      midi_clock_step: () => undefined,
     };
     return handled[command]() as T;
+  }
+
+  /** Tells the page about the clock, as Rust does. */
+  clock: Receive = () => {};
+
+  called(command: string): Record<string, unknown>[] {
+    return this.calls.filter((c) => c[0] === command).map((c) => c[1]);
   }
 
   arrive(at: number, data: number[]): void {
@@ -311,5 +324,124 @@ describe('a port that goes while open', () => {
     await backend.settle();
     backend.change([1, 2, 3]);
     expect(errors).toEqual([]);
+  });
+});
+
+describe('the clock relay in Rust', () => {
+  async function clocked() {
+    const { backend, ports, transport } = await setup();
+    const arp = { step: 6 };
+    const states: object[] = [];
+    const errors: Error[] = [];
+    // The synth's ports are handles 1 and 2, and the clock 3.
+    const link = ports.relayClock('i2', transport, {
+      arpStep: () => arp.step,
+      onState: (s) => states.push(s),
+      onError: (e) => errors.push(e),
+    });
+    return { backend, ports, transport, arp, link, states, errors };
+  }
+
+  it('is started between the source and the synth, and no tick comes to the page', async () => {
+    const { backend } = await clocked();
+    await backend.settle();
+    expect(backend.called('midi_clock_start')).toMatchObject([{ source: 'i2', input: 1, output: 2, arpStep: 6 }]);
+    expect(backend.called('midi_open_input').map((a) => a.id)).toEqual(['i1']);
+  });
+
+  it('passes on what Rust says until it is stopped', async () => {
+    const { backend, link, states } = await clocked();
+    await backend.settle();
+    backend.clock({ bpm: 120, running: true, beat: true });
+    link.stop();
+    backend.clock({ bpm: 121, running: true, beat: false });
+    await backend.settle();
+    expect(states).toEqual([{ bpm: 120, running: true, beat: true }]);
+    expect(backend.closed).toEqual([3]);
+  });
+
+  it('is closed even when stopped before it started', async () => {
+    const { backend, link } = await clocked();
+    link.stop();
+    await backend.settle();
+    expect(backend.closed).toEqual([3]);
+  });
+
+  it('is told a new arpeggio step, once', async () => {
+    const { backend, arp, link } = await clocked();
+    await backend.settle();
+    link.refresh();
+    arp.step = 12;
+    link.refresh();
+    link.refresh();
+    await backend.settle();
+    expect(backend.called('midi_clock_step')).toEqual([{ handle: 3, arpStep: 12 }]);
+  });
+
+  it('is told a step changed while it was starting', async () => {
+    const { backend, arp, link } = await clocked();
+    arp.step = 0;
+    link.refresh();
+    await backend.settle();
+    expect(backend.called('midi_clock_step')).toEqual([{ handle: 3, arpStep: 0 }]);
+  });
+
+  it('shows nothing and says why when the source port goes', async () => {
+    const { backend, states, errors } = await clocked();
+    await backend.settle();
+    backend.change([3]);
+    expect(states).toEqual([{ bpm: null, running: false, beat: false }]);
+    expect(errors).toEqual([new PortGoneError()]);
+  });
+
+  it('shows nothing Rust still had to say once the source port has gone', async () => {
+    const { backend, states } = await clocked();
+    await backend.settle();
+    backend.change([3]);
+    backend.clock({ bpm: 120, running: true, beat: true });
+    expect(states).toEqual([{ bpm: null, running: false, beat: false }]);
+  });
+
+  // The app resumes a source that has gone when it next looks at the ports, and the one look
+  // there will be may already be over.
+  it.each([
+    ['is not there to start from', (b: FakeBackend) => void b.fail.set('midi_clock_start', 'That MIDI input is gone')],
+    ['went before the start answered', (b: FakeBackend) => b.change([3])],
+  ])('says a source that %s has gone, then has the ports looked at again', async (_, vanish) => {
+    const { backend, ports, transport } = await setup();
+    const seen: string[] = [];
+    ports.onChange(() => seen.push('ports changed'));
+    vanish(backend);
+    seen.length = 0;
+    ports.relayClock('i2', transport, {
+      arpStep: () => 0,
+      onState: () => {},
+      onError: (e) => seen.push(e instanceof PortGoneError ? 'source gone' : e.message),
+    });
+    await backend.settle();
+    expect(seen).toEqual(['source gone', 'ports changed']);
+  });
+
+  it('runs in the page where the synth\'s ports cannot be opened twice', async () => {
+    const { backend, ports, transport } = await setup();
+    backend.fail.set('midi_clock_start', 'Could not open the MIDI output');
+    const errors: string[] = [];
+    const link = ports.relayClock('i2', transport, { arpStep: () => 0, onState: () => {}, onError: (e) => errors.push(e.message) });
+    await backend.settle();
+    expect(errors).toEqual([]);
+    expect(backend.called('midi_open_input').map((a) => a.id)).toEqual(['i1', 'i2']);
+    link.stop();
+    await backend.settle();
+    expect(backend.closed).toEqual([3]);
+  });
+
+  it('runs in the page for a synth that is not on these ports', async () => {
+    const { backend, ports } = await setup();
+    const link = ports.relayClock('i2', new SimTransport(new VirtualKiwi(), 1), { arpStep: () => 0, onState: () => {}, onError: () => {} });
+    await backend.settle();
+    link.stop();
+    await backend.settle();
+    expect(backend.called('midi_clock_start')).toEqual([]);
+    expect(backend.called('midi_open_input').map((a) => a.id)).toEqual(['i1', 'i2']);
   });
 });

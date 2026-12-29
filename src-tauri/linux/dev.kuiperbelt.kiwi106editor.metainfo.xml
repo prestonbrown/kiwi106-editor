@@ -66,6 +66,11 @@
   </provides>
 
   <releases>
+    <release version="0.3.1~beta.1" date="2026-12-29" type="development">
+      <description>
+        <p>Imported Juno-106 patches sound much closer to the original, and the editor works with firmware 2.07.</p>
+      </description>
+    </release>
     <release version="0.3.0~beta.2" date="2026-12-27" type="development">
       <description>
         <p>Swap, copy and find patches in the Library, with two groups side by side.</p>

@@ -1,5 +1,6 @@
 // The computer's MIDI ports: Web MIDI in a browser, the Rust side inside the desktop app.
 
+import { type ClockLink, type ClockOptions, pageClock } from './clock-link';
 import { type MessageListener, type Transport, WebMidiTransport } from './transport';
 
 export interface PortInfo {
@@ -27,6 +28,8 @@ export interface MidiPorts {
   inUse?(): Promise<{ input: string; output: string } | null>;
   /** In the plugin: the sound it keeps with the song, or null when it has none yet. */
   heldSound?(): Promise<Uint8Array | null>;
+  /** Runs `synth` from the clock arriving at the input `sourceId`, until stopped. */
+  relayClock(sourceId: string, synth: Transport, options: ClockOptions): ClockLink;
 }
 
 /**
@@ -78,7 +81,7 @@ export async function openMidiPorts(): Promise<MidiPorts> {
 
 export function webMidiPorts(access: MIDIAccess): MidiPorts {
   const info = (p: MIDIPort): PortInfo => ({ id: p.id, name: p.name ?? p.id });
-  return {
+  const ports: MidiPorts = {
     async list() {
       return { inputs: [...access.inputs.values()].map(info), outputs: [...access.outputs.values()].map(info) };
     },
@@ -100,5 +103,7 @@ export function webMidiPorts(access: MIDIAccess): MidiPorts {
       input?.addEventListener('midimessage', receive as EventListener);
       return () => input?.removeEventListener('midimessage', receive as EventListener);
     },
+    relayClock: (sourceId, synth, options) => pageClock(ports, sourceId, synth, options),
   };
+  return ports;
 }

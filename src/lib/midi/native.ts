@@ -1,6 +1,7 @@
 // MIDI through the desktop app's Rust side. Messages come stamped with Rust's clock at arrival;
 // pageOffset puts them on performance.now()'s scale, which is what Web MIDI listeners get.
 
+import { type ClockLink, type ClockOptions, type ClockState, pageClock } from './clock-link';
 import type { MidiPorts, PortList } from './ports';
 import { DinPacer, type MessageListener, PortGoneError, type Transport } from './transport';
 
@@ -18,6 +19,8 @@ interface Incoming {
 
 /** Rust's answer to a send on a port that has gone (`GONE` in midi.rs). */
 const GONE = 'The MIDI port is gone';
+/** Rust's answer to opening an input that is not there (`INPUT_GONE` in midi.rs). */
+const INPUT_GONE = 'That MIDI input is gone';
 const CLOCK_ROUNDS = 8;
 
 /** Calls `onGone` if the port behind `handle` goes, until the returned function is called. */
@@ -71,6 +74,11 @@ export class NativeTransport implements Transport {
     private readonly backend: Backend,
     private readonly onError: (e: Error) => void,
   ) {}
+
+  /** Rust's handles on the two ports. */
+  get handles(): { input: number; output: number } {
+    return { input: this.input, output: this.output };
+  }
 
   /** Either port going ends the pair. */
   private lose(): void {
@@ -188,10 +196,15 @@ export class NativeMidiPorts implements MidiPorts {
     const onChange = backend.channel<PortsChanged>(({ gone }) => {
       // First, so that a change listener already knows what it lost.
       for (const handle of gone) ports.lose(handle);
-      for (const l of ports.changed) l();
+      ports.announce();
     });
     await backend.invoke('midi_watch', { onChange });
     return ports;
+  }
+
+  /** Has the listeners look at the ports. */
+  private announce(): void {
+    for (const l of this.changed) l();
   }
 
   private lose(handle: number): void {
@@ -219,6 +232,71 @@ export class NativeMidiPorts implements MidiPorts {
 
   open(inputId: string, outputId: string, onError: (e: Error) => void): Promise<Transport> {
     return NativeTransport.open(this.backend, this.names.get(outputId) ?? 'MIDI', inputId, outputId, onError, this.watch);
+  }
+
+  /**
+   * Rust relays the clock between ports of its own, so that no tick waits for the page, and
+   * says only what changed. A synth that is not on these ports (the demo) is clocked from here, and
+   * so is one whose ports the system will not open twice.
+   */
+  relayClock(sourceId: string, synth: Transport, options: ClockOptions): ClockLink {
+    if (!(synth instanceof NativeTransport)) return pageClock(this, sourceId, synth, options);
+    const { arpStep, onState, onError } = options;
+    let stopped = false;
+    // What Rust had already said may arrive after the news that the source has gone.
+    let gone = false;
+    let unwatch = () => {};
+    let handle: number | null = null;
+    let here: ClockLink | null = null;
+    let step = arpStep();
+    const sent = step;
+    const report = (e: unknown) => onError(asError(e));
+    const lost = () => {
+      gone = true;
+      // Rust says nothing more once the source's port has gone.
+      onState({ bpm: null, running: false, beat: false });
+      onError(new PortGoneError());
+    };
+    const close = (h: number) => this.backend.invoke('midi_close', { handle: h }).catch(report);
+    const setStep = () => this.backend.invoke('midi_clock_step', { handle, arpStep: step }).catch(report);
+    const onChange = this.backend.channel<ClockState>((state) => {
+      if (!stopped && !gone) onState(state);
+    });
+    void this.backend
+      .invoke<number>('midi_clock_start', { source: sourceId, ...synth.handles, arpStep: sent, onState: onChange })
+      .then((h) => {
+        if (stopped) return void close(h);
+        handle = h;
+        const late = this.gone.has(h);
+        unwatch = this.watch(h, lost);
+        // The look at the ports that came with the news was before anyone knew what it meant.
+        if (late) this.announce();
+        if (step !== sent) void setStep();
+      })
+      .catch((e) => {
+        if (stopped) return;
+        if (e !== INPUT_GONE) {
+          here = pageClock(this, sourceId, synth, options);
+          return;
+        }
+        lost();
+        // It may be back already.
+        this.announce();
+      });
+    return {
+      refresh: () => {
+        const next = arpStep();
+        if (stopped || next === step) return;
+        step = next;
+        if (handle !== null) void setStep();
+      },
+      stop: () => {
+        stopped = true;
+        unwatch();
+        here?.stop();
+        if (handle !== null) void close(handle);
+      },
+    };
   }
 
   listen(inputId: string, listener: MessageListener, onError: (e: Error) => void): () => void {

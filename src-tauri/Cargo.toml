@@ -1,6 +1,6 @@
 [package]
 name = "kiwi106-editor"
-version = "0.3.0-beta.2"
+version = "0.3.1-beta.1"
 edition = "2021"
 rust-version = "1.95"
 description = "Patch editor and librarian for the Kiwi-106"
@@ -31,3 +31,6 @@ alsa = ">=0.9, <0.13"
 custom-protocol = ["tauri/custom-protocol"]
 # The hooks debug builds have, in a release build, for timing it. Never for a build to hand out.
 test-hooks = []
+
+[dev-dependencies]
+serde_json = "1"

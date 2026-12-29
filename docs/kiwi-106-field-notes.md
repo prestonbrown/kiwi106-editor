@@ -1,8 +1,21 @@
 # Kiwi-106 field notes
 
 What a Kiwitechnics Kiwi-106 actually does, beyond or against its manual.
-Measured on one synth, firmware 2.04, over MIDI, by reading settings back and by recording the MONO output.
+Measured on one synth, over MIDI, by reading settings back and by recording the MONO output.
 One synth is one synth: treat numbers as typical, not guaranteed. Entries marked *unsure* need a second look.
+Most of it was measured on firmware 2.04. What was checked again on 2.07 says so.
+
+## Firmware 2.07 against 2.04
+
+- Stored patches, patterns and sequences came through the update unchanged.
+- Eight patches played with the same notes on both sound the same: loudness within half a dB, the same envelopes, LFO speed, cutoff
+  and LFO depth. Low background noise is 3 to 6 dB lower.
+- **The inverted filter envelope works.** On 2.04 it moves the filter only a quarter as far as the normal one. On 2.07 both move it 1.65
+  octaves for the same amount. Kiwitechnics lists the fix under 2.06 Build 7.
+- **The global dump (`$02`) has 31 data bytes, not 32.** The one that is gone is the last, unused.
+- **Fine tune override (global `$19`) is the tuning itself**, in steps of 2 cents: 0 is 140 cents flat, 71 is in tune, 127 is 113 cents sharp. It read
+  51 after the update, 38 cents flat, and is best set again. *Unsure*: what the rear knob does to it was not tried.
+- LFO 2 still has the two faults below.
 
 ## SysEx
 
@@ -27,6 +40,11 @@ Messages are `F0 00 21 16 60 03 <device id> <command> <data> F7`.
 - Leave a pause after each SysEx message. Settings sent back to back at the cable's full rate lose bytes, and the synth plays
   what is left of them as notes, which then stay down. Pauses of 0.4 ms lost some every time, 0.8 ms in one run of two,
   1.5 ms and more none. The editor and the plugin leave 4 ms. Measured through one USB cable (USB ID 552d:4348).
+- Lost bytes can also change a stored patch. With memory protect off, one slot was found holding pieces of single-setting
+  messages, 10 bytes apart, in place of its patch: the synth had taken a stream of them for a patch dump. Keep memory protect
+  on unless you are storing something.
+  It is rare: 12,000 settings sent with no pause (memory protect off, two runs of 3,000 and one of 6,000) changed none of the
+  stored patches, patterns and sequences that could be read back, and neither did 8,000 sent with the 4 ms pause.
 - Do not ask the synth for anything while its arpeggiator plays. The answer can come in cut short, and that USB cable then cut
   every later answer after `F0 00 21` until it was unplugged. Whether other interfaces do the same is not known.
 - Whole patches survive heavy traffic: 320 were sent right behind up to 48 note messages, 12 settings or both. The 318 that could
@@ -34,13 +52,22 @@ Messages are `F0 00 21 16 60 03 <device id> <command> <data> F7`.
 - Replies that all stop after `F0 00 21` come from a stuck USB MIDI interface or synth. Unplugging the interface's USB
   cable cleared it each time. Seen with one interface (USB ID 552d:4348).
 
+- Kiwitechnics' own patch file (`K106 All Groups.syx`) has 0 in Seq Transpose (`$65`) of all 512 patches. That is an octave
+  down; 12 is no transposition. It only counts when AutoTranspose is on. Patches on the synth had 12 there.
+- **A stored patch with its sequencer on does not keep the Load Sequence number (`$57`) it was sent.** The synth stores the
+  number of the sequence it has loaded at that moment instead. With the sequencer off (`$60` bit 1) it stores the number sent.
+  Checked on firmware 2.04 with three patches, each way, with sequence 2 and with sequence 6 loaded. To store such a patch
+  right, first load the sequence it names, by asking for the stored sequence (`$09`). Loading it into the edit buffer (`$14`),
+  or setting the number there, does not count. No way was found to store none (0) with the sequencer on.
+
 ### Edit buffers and the patch's slot numbers
 
 The pattern and sequence edit buffers **do not follow** the slot the patch names. Changing the slot with a single setting,
 or loading a whole patch that names another slot (or none), leaves both edit buffers as they were. So the name in an edit
 buffer says nothing about the chosen slot. The same holds while a sequence plays, and what plays is always the edit
-buffer, whichever slot the patch names. Recalling a stored patch that names no slot leaves them alone too. *Unsure*: not
-tried with a stored patch that names one.
+buffer, whichever slot the patch names. Recalling a stored patch that names no slot leaves them alone too. **One that names a
+sequence loads it**, over whatever the sequence edit buffer held, and so does reading that patch with `$05`. One that named a
+pattern left the pattern edit buffer alone (tried once, patch 3-18 with pattern 2).
 
 The second of the two bytes before a patch edit buffer's data is the patch last called up: bank in the high nibble, number
 in the low one, both from 0 (`$54` is bank 6, patch 5). It does not tell the group, and the synth ignores what is written
@@ -71,6 +98,11 @@ It runs about 0.3% slow at the settings in the middle.
 - Each arp note is sent on MIDI OUT as it plays. That makes a cure possible: compare those notes with the beat and
   hold back ticks until they line up. With this, notes land 8-12 ms after the drum machine's tick, and recover within
   two notes of a sound load.
+  Measured with a TR-8 (TRGR8 1.4) at 120 BPM, arp at 1/16: from the third note on, 212 of 212 notes were on the TR-8's step,
+  also after a sound load and after stopping and starting the TR-8. The same in the desktop app and the browser. The
+  slowest tick reached the Kiwi 2.8 ms late in the desktop app and 19.5 ms late in the browser.
+- The arp stops when a whole patch loads while keys are held. Press them again.
+- Following a MIDI clock can leave the synth's own tempo setting (global `$11`) changed afterward.
 - A patch tempo does not override the MIDI clock.
 - As Played starts with the first key pressed and keeps that order.
 - With more than one octave, a chord that holds both ends of an octave plays that note twice in a row.
@@ -130,11 +162,13 @@ It runs about 0.3% slow at the settings in the middle.
 
 ## LFOs
 
+- **The filter's LFO slider gives a quarter of the range**: 0.88 octaves each way at full. Aftertouch adds up to 0.88 and the mod wheel up
+  to 1.76, when the patch sends them to the VCF. All three together reach 3.5 octaves, as far as the slider of a Juno-106.
 - **LFO 2 in Plus mode stops**, and holds its lowest value, unless it is synced to the clock. A synced LFO 2 set to Plus
   still swings both ways. LFO 1's Plus mode works. Looks like a firmware fault.
-- **LFO 2's tempo sync ignores the note you pick.** Set to 1/4, 1/8 or 1/16 it always runs at a dotted quarter (820 ms at
+- **LFO 2's tempo sync runs no faster than a dotted quarter.** 1/2 is right. Set to 1/4, 1/8 or 1/16 it always runs at a dotted quarter (820 ms at
   110 BPM, 400 ms at 215). LFO 1's sync, the arp and sequencer rates and LFO 2's own rate make no difference. LFO 1 syncs
-  correctly, so give LFO 1 the part that has to be in time. *Unsure*: not tried on 2.07.
+  correctly, so give LFO 1 the part that has to be in time.
 - Free-running rate: 1500 is about 3.6 Hz, 2500 is 6.2 Hz, 3500 is 15 Hz.
 - The rate moves in steps: 1950 is 4.69 Hz, 2050 to 2140 is 5.09 Hz, 2230 to 2310 is 5.56 Hz.
 - DCO LFO amount 215 is a vibrato of about 14 cents each way (sine).
@@ -153,7 +187,7 @@ It runs about 0.3% slow at the settings in the middle.
 
 ## Tuning
 
-- With fine tune override (global `$19`) at 0, tuning follows the rear knob. Moving the knob cancels an override.
+- Firmware 2.04: with fine tune override (global `$19`) at 0, tuning follows the rear knob. Moving the knob cancels an override.
 - On an old, noisy knob that happens by itself: overrides of 80 and 100 fell back to 0 after 3 and 7 seconds. Tune with the
   knob, and expect the override to be useless until the knob is cleaned.
 - A filter that closes fast makes a short note read up to 50 cents flat. Tune on a long note with the filter open.
@@ -182,7 +216,8 @@ It runs about 0.3% slow at the settings in the middle.
 - VCA dynamics at 3 does not silence a note at velocity 1. Low E at velocity 1 was still
   clearly audible next to full-velocity notes (roughly 8 dB down, compared across different keys).
 - To step past voices silently, set VCA level and envelope 2 release to 0, play the notes, then set both back.
-- Pulse width 2628 is one eighth of a cycle: every eighth overtone disappears. Above about 2842 the pulse goes silent.
+- Pulse width 2628 is one eighth of a cycle: every eighth overtone disappears. On 2.04 the pulse went silent above
+  about 2842. On 2.07 it sounds up to at least 3300: 95 % wide at 3100, 97 % at 3200, both at 110 Hz, and narrower on high notes (90 % at 1.6 kHz).
 - DCO envelope amount: 1000 is about 6 semitones, 2000 an octave, 4000 two octaves. With envelope 1 at sustain 0, a
   decay of 2.6 per semitone makes a slide of about 27 ms per octave.
 - Several takes with vibrato sound much wider than one take with an effect, because each has its own LFO phase.
