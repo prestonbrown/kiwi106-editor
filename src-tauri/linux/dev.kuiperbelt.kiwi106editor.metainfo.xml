@@ -66,6 +66,11 @@
   </provides>
 
   <releases>
+    <release version="0.4.0~beta.1" date="2026-12-29" type="development">
+      <description>
+        <p>Updates the synth's firmware, opens Vyzex libraries, and fits tablets.</p>
+      </description>
+    </release>
     <release version="0.3.1~beta.1" date="2026-12-29" type="development">
       <description>
         <p>Imported Juno-106 patches sound much closer to the original, and the editor works with firmware 2.07.</p>

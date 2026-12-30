@@ -5,6 +5,7 @@
   import { app } from './lib/state.svelte';
   import About from './lib/ui/About.svelte';
   import CrashNotice from './lib/ui/CrashNotice.svelte';
+  import FirmwareDialog from './lib/ui/FirmwareDialog.svelte';
   import StartCard from './lib/ui/StartCard.svelte';
   import ConnectBar from './lib/ui/ConnectBar.svelte';
   import GlobalEditor from './lib/ui/GlobalEditor.svelte';
@@ -92,6 +93,7 @@
 </main>
 
 <About />
+<FirmwareDialog />
 <CrashNotice />
 
 <style>

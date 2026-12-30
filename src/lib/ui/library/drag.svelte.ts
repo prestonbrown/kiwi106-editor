@@ -55,8 +55,11 @@ export class PatchDrag {
     const press = this.press;
     if (!press || e.pointerId !== press.id) return;
     if (!this.at) {
-      if (isTap(e.clientX - press.x, e.clientY - press.y)) return;
+      const [dx, dy] = [e.clientX - press.x, e.clientY - press.y];
+      if (isTap(dx, dy)) return;
       clearTimeout(this.holding);
+      // A finger going up or down from a patch that is not chosen is scrolling the page.
+      if (e.pointerType === 'touch' && !this.desk.has(press.spot) && Math.abs(dy) > Math.abs(dx)) return this.cancel();
       if (!this.desk.has(press.spot)) {
         this.first = this.desk.picked.ids.size === 0;
         this.desk.pickOne(press.spot);

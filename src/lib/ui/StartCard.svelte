@@ -14,7 +14,7 @@
     <p class="start-card-problem">{PROBLEMS.unavailable}</p>
   {:else}
     <ol class="start-card-steps">
-      <li>Plug in both MIDI cables: synth Out to computer In, computer Out to synth In.</li>
+      <li>Plug in both MIDI cables: synth Out to interface In, interface Out to synth In.</li>
       <li>Leave the ports on Any, or choose the ones you used.</li>
       <li>Press Connect.</li>
     </ol>

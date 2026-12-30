@@ -33,7 +33,7 @@ The pictures show the built-in demo synth.
 
 ## What you need
 
-- A Juno-106 with the Kiwi-106 upgrade. Tested with firmware 2.04.
+- A Juno-106 with the Kiwi-106 upgrade. Tested with firmware 2.04 and 2.07.
 - A MIDI interface and two MIDI cables.
 - Linux, Windows or macOS.
 
@@ -123,7 +123,9 @@ switch on until you mean to store.
 - Opening sequences from MIDI files, and saving them.
 - Storing a patch in another place.
 - Editing global settings.
+- Updating the synth's firmware, in the desktop app on Linux and Mac.
 - Reading, storing, importing and exporting patches as `.syx` files.
+- Opening the libraries of Vyzex Kiwi-106 (`.SQS`).
 - Swapping and copying patches by drag or keys, with undo. Nothing is stored until you press **WRITE**.
 - Finding patches by name in all 8 groups.
 - Two groups side by side, or a `.syx` file beside one, to copy patches across.
@@ -137,7 +139,7 @@ switch on until you mean to store.
 ## Known limits
 
 - Beta: expect bugs, and keep your backup.
-- Tested with one synth, on firmware 2.04.
+- Tested with one synth, on firmware 2.04 and 2.07.
 - Backup and restore do not cover global settings.
 - No automatic updates. Download new versions from the Releases page.
 - The Windows build is not signed.

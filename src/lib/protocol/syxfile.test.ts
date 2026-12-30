@@ -4,6 +4,7 @@ import { getPatchName, newPatch } from './patch';
 import { getSequenceName } from './sequence';
 import { buildMessage, Cmd } from './sysex';
 import { buildEditBufferSyx, buildSyx, parseSyx } from './syxfile';
+import { parseVyzex } from './vyzex';
 
 describe('.syx patch files', () => {
   it('reproduce a full bank file byte for byte', () => {
@@ -48,5 +49,17 @@ describe('a patch dump naming a slot the synth does not have', () => {
   ])('is skipped: bank %i, patch %i', (bank, patch) => {
     const parsed = parseSyx(buildMessage(0, Cmd.Patch, [bank, patch, ...newPatch('Far')]));
     expect([parsed.patches, parsed.skipped]).toEqual([[], 1]);
+  });
+});
+
+describe('a Vyzex library', () => {
+  it('gives its patches by their order, whatever slot the dumps name', () => {
+    const names = ['First', 'Second'];
+    const dumps = names.map((n) => buildMessage(0, Cmd.Patch, [2, 5, ...newPatch(n)]).fill(0x7f, 1, 4));
+    const request = buildMessage(0, Cmd.RequestPatch, [0, 0]).fill(0x7f, 1, 4);
+    const file = Uint8Array.from([...'LIST\0\0\0\0    FORM'].map((c) => c.charCodeAt(0)).concat([...request], ...dumps.map((d) => [...d])));
+    const parsed = parseVyzex(file, 3)!;
+    expect(parsed.patches.map((p) => [p.index, getPatchName(p.data)])).toEqual([[192, 'First'], [193, 'Second']]);
+    expect(parseVyzex(dumps[0], 0)).toBeNull();
   });
 });

@@ -12,6 +12,8 @@ fn main() {
             "midi_clock_start",
             "midi_clock_step",
             "midi_reset",
+            "firmware_support",
+            "firmware_send",
             "close_watch",
             "close_hold",
             "close_keep_open",

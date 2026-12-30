@@ -5,6 +5,8 @@
   import { cents, nearestNote, SILENCE_DB } from '../diag/signal';
   import { advice, CALIBRATION, VOICES } from '../diag/voices';
   import { app } from '../state.svelte';
+  import { firmwareJob } from './firmwareJob.svelte';
+  import LinkLights from './LinkLights.svelte';
   import Led from './panel/Led.svelte';
   import PanelBoard from './panel/PanelBoard.svelte';
   import PanelButton from './panel/PanelButton.svelte';
@@ -13,9 +15,18 @@
   import SevenSeg from './panel/SevenSeg.svelte';
   import Scope from './Scope.svelte';
 
+  const MANUAL = 'https://prestonbrown.github.io/kiwi106-editor/manual/#firmware';
+
   let reading = $state({ db: SILENCE_DB, hz: null as number | null, clipped: false });
   let step = $state(CALIBRATION.findIndex((s) => s.id === 'frequency'));
 
+  const device = $derived(app.status === 'connected' ? app.device : null);
+  const versions = $derived([
+    ['FIRMWARE', device?.programVersion],
+    ['BOOT LOADER', device?.bootloaderVersion],
+    ['BUILD', device?.build],
+    ['DEVICE ID', device && device.deviceId + 1],
+  ]);
   const note = $derived(reading.hz === null ? null : nearestNote(reading.hz));
   const cal = $derived(CALIBRATION[step]);
   const off = $derived(cal.hz === null || reading.hz === null ? null : cents(reading.hz, cal.hz));
@@ -44,6 +55,8 @@
     if (app.demo && app.demoSynth && !audioIn.on) audioIn.startDemo(app.demoSynth);
   });
 
+  void firmwareJob.findSupport().catch((e) => app.fail(e));
+
   onDestroy(() => {
     voiceTest.stop();
     audioIn.stop();
@@ -69,6 +82,7 @@
 
   <PanelBoard>
     <div class="diag-grid">
+      <div class="diag-main">
       <PanelSection title="SCOPE">
         <div class="diag-scope">
           <Scope bind:reading />
@@ -86,6 +100,26 @@
           </div>
         </div>
       </PanelSection>
+
+      <PanelSection title="SYNTH">
+        <div class="diag-synth">
+          <dl class="diag-versions">
+            {#each versions as [name, value] (name)}<div class="diag-readout"><dt class="kp-legend">{name}</dt><dd class="kp-lcd diag-lcd">{value ?? '--'}</dd></div>{/each}
+          </dl>
+          <LinkLights words />
+          <div class="diag-firmware">
+            {#if firmwareJob.support === 'ready'}
+              <button class="kp-strip-key" onclick={() => firmwareJob.open().catch((e) => app.fail(e))}>UPDATE FIRMWARE</button>
+            {:else if firmwareJob.support === 'unsupported'}
+              <span class="diag-firmware-line">The editor cannot update firmware on Windows yet. <a href={MANUAL} target="_blank" rel="noopener noreferrer">See the manual.</a></span>
+            {:else if firmwareJob.support}
+              <span class="diag-firmware-line">Use the desktop app to update the firmware. <a href={MANUAL} target="_blank" rel="noopener noreferrer">Manual</a></span>
+            {/if}
+          </div>
+          {#if app.error}<p class="diag-error">{app.error}</p>{/if}
+        </div>
+      </PanelSection>
+      </div>
 
       <div class="diag-side">
         <PanelSection title="VOICE TEST">
@@ -193,6 +227,46 @@
     flex-direction: column;
     gap: 16px;
     width: 100%;
+  }
+
+  /* Contained: its lines of text never decide how wide the column is. */
+  .diag-synth {
+    contain: inline-size;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px 32px;
+    width: 100%;
+    padding: 0 10px;
+  }
+
+  .diag-versions {
+    display: flex;
+    gap: 16px;
+    margin: 0;
+  }
+
+  .diag-versions dd {
+    min-width: 84px;
+    margin: 0;
+  }
+
+  .diag-firmware {
+    flex-basis: 100%;
+  }
+
+  .diag-firmware-line {
+    font-size: 12.5px;
+  }
+
+  .diag-firmware-line a {
+    color: var(--color-accent);
+    user-select: all;
+  }
+
+  .diag-synth .diag-error {
+    flex-basis: 100%;
+    margin: 0;
   }
 
   .diag-scope {

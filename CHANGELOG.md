@@ -4,6 +4,15 @@ This project follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+## [0.4.0-beta.1] - 2026-12-29
+
+- The desktop app updates the synth's firmware on Linux and Mac: **UPDATE FIRMWARE** in Diagnostics checks the files and walks you through it.
+- Diagnostics shows the firmware, boot loader and build of the synth, and the state of the connection.
+- Global has a **REAR KNOB** key: it hands the tuning back to the knob on the synth.
+- The Library opens patches from Vyzex Kiwi-106 libraries (`.SQS`), with **IMPORT FILE** or beside a group with **OPEN FILE**.
+- Library and Global fit tablets: bigger keys and text, and all 64 patches of a group on one page.
+- Fixed: on a touch screen, scrolling the Library with a finger could swap two patches.
+
 ## [0.3.1-beta.1] - 2026-12-29
 
 - Imported Juno-106 patches sound much closer to the original: envelopes, filter, LFO and pulse width are matched to recordings of a Juno-106.

@@ -71,6 +71,9 @@ class AppState {
   lastIn = -Infinity;
   lastOut = -Infinity;
 
+  /** A firmware update is under way: there is no connection, and none is made. */
+  private silenced = false;
+
   /** Bumped whenever a buffer changes in place, since Svelte cannot see Uint8Array writes. */
   rev = $state(0);
   editBuffer: Uint8Array = newPatch();
@@ -330,9 +333,10 @@ class AppState {
   /** Tries the chosen pair, or every input/output pair, until a Kiwi-106 answers. */
   async connect(): Promise<void> {
     // A job's patch loads would be taken for the sound being edited.
-    if (this.synthBusy) return;
+    if (this.synthBusy || this.silenced) return;
     // The edit buffers go back while the port is still open.
     if (this.namesJob) await this.putBackNames();
+    if (this.silenced) return;
     this.disconnect();
     const attempt = this.attempt;
     this.status = 'searching';
@@ -392,8 +396,9 @@ class AppState {
   }
 
   async connectDemo(): Promise<void> {
-    if (this.synthBusy) return;
+    if (this.synthBusy || this.silenced) return;
     if (this.namesJob) await this.putBackNames();
+    if (this.silenced) return;
     this.disconnect();
     this.library.setAside();
     this.error = '';
@@ -946,6 +951,20 @@ class AppState {
     if (!lost) return true;
     this.fail(new Error(`${lost} would be lost. Close again to quit anyway.`));
     return false;
+  }
+
+  /**
+   * Disconnects, and stays disconnected until `unsilence`: a synth that is loading firmware, or
+   * starting, must be sent nothing at all.
+   */
+  async silence(): Promise<void> {
+    this.silenced = true;
+    if (this.namesJob) await this.putBackNames();
+    this.disconnect();
+  }
+
+  unsilence(): void {
+    this.silenced = false;
   }
 
   /** A long job or a WRITE is under way, so the connection has to stay as it is. */

@@ -5,6 +5,7 @@
   import { app } from '../../state.svelte';
   import { Confirm } from '../confirm.svelte';
   import { libraryJob } from '../libraryJob.svelte';
+  import { tablet } from '../tablet.svelte';
   import { WriteAll } from '../writeAll.svelte';
   import type { Desk } from './desk.svelte';
   import { SYNTH } from './picking';
@@ -75,7 +76,7 @@
       <button class={['library-key', { 'is-on': desk.mode === 'copy' }]} aria-pressed={desk.mode === 'copy'} disabled={busy} onclick={() => choose('copy')}>COPY</button>
     {/if}
     <button class="library-key" disabled={!exportable} onclick={onexport}>EXPORT</button>
-    {#if desk.two && desk.single !== null}
+    {#if (desk.two || tablet.current) && desk.single !== null}
       <button class={['library-key', { 'is-on': stored }]} disabled={!app.client || busy} title="Store the current sound in the selected slot. Press twice." onclick={() => storeHere(desk.single!)}>{stored ? 'AGAIN' : 'STORE SOUND'}</button>
     {/if}
     <span class="library-bar-note" role="status">
@@ -157,5 +158,37 @@
   .library-key.is-write {
     background: var(--kiwi-btn-white);
     color: var(--mv-key-ink);
+  }
+
+  :global(.panel-shell-touch) .library-bar {
+    gap: 8px;
+    margin: 0 0 8px;
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+
+  /* Over the foot of the screen, so that choosing a patch moves nothing under the finger. A bar that holds
+     the search field stays in its place: a keyboard would cover it. */
+  :global(.panel-shell-touch) .library-bar:not(:has(.library-find)) {
+    position: fixed;
+    z-index: var(--z-header);
+    inset: auto 12px calc(8px + env(safe-area-inset-bottom)) 12px;
+    margin: 0;
+    background: var(--mv-chrome);
+    box-shadow:
+      inset 0 1px 0 var(--mv-edge),
+      0 8px 24px var(--mv-drop);
+  }
+
+  :global(.panel-shell-touch) .library-key {
+    min-height: var(--panel-touch);
+    min-width: var(--panel-touch);
+    font-size: 12px;
+  }
+
+  :global(.panel-shell-touch) .library-bar-tail {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
   }
 </style>

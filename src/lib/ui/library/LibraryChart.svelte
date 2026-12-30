@@ -54,4 +54,28 @@
   .library-bank-title {
     margin-bottom: 4px;
   }
+
+  /* Banks four across, two beside another chart. */
+  :global(.panel-shell-touch) .library-chart {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px 6px;
+    padding: 0;
+  }
+
+  /* Room to scroll the last rows clear of the bar */
+  :global(.panel-shell-touch .panel-board:has(.library-bar)) .library-chart:not(.is-half) {
+    padding-bottom: 130px;
+  }
+
+  :global(.panel-shell-touch) .library-chart.is-half {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  :global(.panel-shell-touch) .library-bank {
+    gap: 2px;
+  }
+
+  :global(.panel-shell-touch) .library-bank-title {
+    margin-bottom: 0;
+  }
 </style>

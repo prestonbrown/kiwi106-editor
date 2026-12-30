@@ -82,4 +82,19 @@
   .panel-switch-lever.is-up {
     bottom: 17px;
   }
+
+  :global(.panel-shell-touch) .panel-switch {
+    width: var(--panel-touch);
+  }
+
+  :global(.panel-shell-touch) .panel-switch-legend {
+    font-size: 12px;
+  }
+
+  /* The slot keeps its size; the finger has more than it. */
+  :global(.panel-shell-touch) .panel-switch-well::before {
+    content: '';
+    position: absolute;
+    inset: -5px -15px;
+  }
 </style>

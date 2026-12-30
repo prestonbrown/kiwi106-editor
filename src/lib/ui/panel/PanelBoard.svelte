@@ -35,4 +35,8 @@
     justify-content: space-between;
     pointer-events: none;
   }
+
+  :global(.panel-shell-touch) .panel-board {
+    padding: 6px 8px 18px;
+  }
 </style>

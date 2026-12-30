@@ -122,4 +122,13 @@
   .backup-text.is-bad {
     color: var(--color-error);
   }
+
+  :global(.panel-shell-touch) .backup-choice {
+    min-height: var(--panel-touch);
+  }
+
+  :global(.panel-shell-touch) .backup-choice input {
+    width: 22px;
+    height: 22px;
+  }
 </style>

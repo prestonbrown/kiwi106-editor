@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Exported patches and backups show up in the Files app. -->
+  <key>UIFileSharingEnabled</key>
+  <true/>
+  <key>LSSupportsOpeningDocumentsInPlace</key>
+  <true/>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Diagnostics listens to the synth to check its voices.</string>
+  <!-- Light text in the status bar, over the dark page. -->
+  <key>UIUserInterfaceStyle</key>
+  <string>Dark</string>
+</dict>
+</plist>

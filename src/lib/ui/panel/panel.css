@@ -138,3 +138,27 @@ input.kp-lcd {
   --kiwi-btn-blue: #8ea59f;
   --kiwi-print: #efe9d6;
 }
+
+/* Fingers on a tablet: see PanelShell */
+.panel-shell.panel-shell-touch {
+  --panel-touch: 44px;
+}
+
+.panel-shell.panel-shell-touch .kp-strip-key {
+  min-height: var(--panel-touch);
+  min-width: var(--panel-touch);
+  font-size: 12px;
+}
+
+.panel-shell.panel-shell-touch .kp-strip-legend,
+.panel-shell.panel-shell-touch .kp-legend {
+  font-size: 12px;
+}
+
+.panel-shell.panel-shell-touch .kp-tiny {
+  font-size: 11px;
+}
+
+.panel-shell.panel-shell-touch .kp-bar-small {
+  font-size: 13px;
+}

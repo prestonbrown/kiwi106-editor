@@ -132,4 +132,40 @@
     text-shadow: none;
     border-radius: 1px;
   }
+
+  :global(.panel-shell-touch) .library-slot {
+    position: relative;
+    min-height: 40px;
+    gap: 3px;
+    padding: 1px 2px;
+  }
+
+  :global(.panel-shell-touch) .library-slot-num {
+    align-self: flex-start;
+    margin-top: 7px;
+    font-size: 12px;
+  }
+
+  :global(.panel-shell-touch) .library-slot.is-result .library-slot-num {
+    width: 32px;
+  }
+
+  /* A name too long for one line goes on to a second rather than being cut. */
+  :global(.panel-shell-touch) .library-slot-name {
+    padding: 10px 3px;
+    font-size: 13px;
+    line-height: 1.2;
+    letter-spacing: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  /* Under the number, which leaves its width to the name. */
+  :global(.panel-shell-touch) .library-slot :global(.led) {
+    position: absolute;
+    left: 6px;
+    bottom: 7px;
+    width: 6px;
+    height: 6px;
+  }
 </style>

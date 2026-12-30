@@ -4,10 +4,12 @@
   import { getSequenceName } from '../protocol/sequence';
   import { parseJunoSyx } from '../protocol/juno106';
   import { buildSyx, parseSyx } from '../protocol/syxfile';
+  import { parseVyzex } from '../protocol/vyzex';
   import BackupRestore from './BackupRestore.svelte';
   import { backupJob } from './backup.svelte';
   import { Confirm } from './confirm.svelte';
   import { saveFile } from './download';
+  import { tablet } from './tablet.svelte';
   import { Desk } from './library/desk.svelte';
   import { PatchDrag } from './library/drag.svelte';
   import LibraryBar from './library/LibraryBar.svelte';
@@ -88,7 +90,7 @@
 
   const parse = async (file: File, group: number) => {
     const bytes = new Uint8Array(await file.arrayBuffer());
-    return parseJunoSyx(bytes, group) ?? parseSyx(bytes);
+    return parseVyzex(bytes, group) ?? parseJunoSyx(bytes, group) ?? parseSyx(bytes);
   };
 
   async function importFile(file: File) {
@@ -209,7 +211,7 @@
   </label>
 {/snippet}
 
-<PanelShell designWidth={1500}>
+<PanelShell designWidth={1500} flows>
   {#snippet strip()}
     <span class="kp-strip-legend">PATCH LIBRARY · {known} OF {PATCH_COUNT} READ</span>
     <span class="kp-strip-spacer"></span>
@@ -227,7 +229,7 @@
       <button class="kp-strip-key" disabled={app.jobRunning} onclick={() => ((imported = ''), backupInput.click())}>RESTORE</button>
       <button class="kp-strip-key" disabled={!app.client || app.jobRunning} onclick={() => readRange(desk.group * PATCHES_PER_GROUP, (desk.group + 1) * PATCHES_PER_GROUP)}>READ GROUP {desk.group + 1}</button>
       <button class="kp-strip-key" disabled={!app.client || app.jobRunning} onclick={() => readRange(0, PATCH_COUNT)}>READ ALL</button>
-      <button class="kp-strip-key" disabled={app.jobRunning} onclick={() => fileInput.click()}>IMPORT .SYX</button>
+      <button class="kp-strip-key" disabled={app.jobRunning} onclick={() => fileInput.click()}>IMPORT FILE</button>
       <button class="kp-strip-key" disabled={!held} onclick={() => exportSlots(order(desk.group * PATCHES_PER_GROUP), `Kiwi-106 group ${desk.group + 1}.syx`)}>EXPORT GROUP</button>
       <button class="kp-strip-key" disabled={!held} onclick={() => exportSlots(Array.from({ length: PATCH_COUNT }, (_, i) => i), 'Kiwi-106 library.syx')}>EXPORT ALL</button>
       {#if desk.fits}
@@ -237,7 +239,7 @@
     <input
       bind:this={fileInput}
       type="file"
-      accept=".syx,application/octet-stream"
+      accept=".syx,.sqs,.sqc,application/octet-stream"
       hidden
       onchange={(e) => {
         const f = e.currentTarget.files?.[0];
@@ -259,7 +261,7 @@
     <input
       bind:this={openInput}
       type="file"
-      accept=".syx,application/octet-stream"
+      accept=".syx,.sqs,.sqc,application/octet-stream"
       hidden
       onchange={(e) => {
         const f = e.currentTarget.files?.[0];
@@ -279,12 +281,13 @@
             {#each GROUPS as g, i (g)}<span data-group={i} data-side="0"></span>{/each}
           </div>
         </div>
-        <div class="kp-group">
+        <div class="kp-group library-group-readout">
           <span class="kp-legend">GROUP</span>
           <SevenSeg text={String(desk.group + 1)} />
         </div>
         <span class="library-spacer"></span>
-        {#if desk.single !== null && !drag.first}
+        <!-- On a tablet the bar stores the sound: nothing here may grow and move the chart under a finger. -->
+        {#if desk.single !== null && !drag.first && !tablet.current}
           {const index = $derived(desk.single)}
           <div class="kp-group">
             <span class="kp-legend">SELECTED<br />BANK PATCH</span>
@@ -565,5 +568,61 @@
     white-space: nowrap;
     text-overflow: ellipsis;
     font-size: 10.5px;
+  }
+
+  :global(.panel-shell-touch) .library-head {
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    padding: 4px 4px 8px;
+  }
+
+  /* The lit key says which group: the chart needs the height. */
+  :global(.panel-shell-touch) .library-group-readout,
+  :global(.panel-shell-touch) .library-groups :global(.kp-legend-line) {
+    display: none;
+  }
+
+  :global(.panel-shell-touch) .library-find {
+    min-height: var(--panel-touch);
+    padding-block: 0;
+  }
+
+  /* Safari zooms in on a field with type under 16 px. */
+  :global(.panel-shell-touch) .library-find input {
+    align-self: stretch;
+    font-size: 16px;
+  }
+
+  :global(.panel-shell-touch) .library-unread {
+    font-size: 13px;
+  }
+
+  :global(.panel-shell-touch) .library-results {
+    gap: 4px 8px;
+    padding-inline: 0;
+  }
+
+  :global(.panel-shell-touch) .library-two {
+    gap: 12px;
+    padding-inline: 0;
+  }
+
+  :global(.panel-shell-touch) .library-side {
+    padding: 8px 6px;
+  }
+
+  :global(.panel-shell-touch) .library-tabs {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  :global(.panel-shell-touch) .library-tab {
+    min-width: var(--panel-touch);
+    height: var(--panel-touch);
+    font-size: 13px;
+  }
+
+  :global(.panel-shell-touch) .library-tabs-title {
+    display: none;
   }
 </style>

@@ -1,6 +1,7 @@
 //! The Tauri side: the window and the commands the page calls.
 //! The MIDI commands are not `async`, so they run one at a time in the order the page sent them.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -11,6 +12,7 @@ use tauri::{Manager, State, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
 use crate::clock;
 use crate::close::{Answer, CloseGate, LIMIT};
+use crate::firmware;
 use crate::midi::{Connections, Incoming, Lister, PortList};
 use crate::relay::ClockState;
 
@@ -34,6 +36,77 @@ struct Watcher(Arc<Mutex<Option<Channel<PortsChanged>>>>);
 /// The close gate, and the page's channel for being asked.
 #[derive(Clone, Default)]
 struct Closing(Arc<Mutex<(CloseGate, Option<Channel<()>>)>>);
+
+/// A firmware file is being sent. Nothing else may reach the synth, and the window stays open.
+#[derive(Clone, Default)]
+struct Flashing(Arc<AtomicBool>);
+
+impl Flashing {
+    fn on(&self) -> bool {
+        self.0.load(Ordering::SeqCst)
+    }
+
+    fn refuse(&self) -> Result<(), String> {
+        if self.on() {
+            return Err("A firmware update is being sent".into());
+        }
+        Ok(())
+    }
+}
+
+/// The app's menu, taken away until this is dropped: Quit in the Mac menu (Cmd+Q) ends the app
+/// without asking.
+#[cfg(desktop)]
+struct MenuAway(Option<(tauri::AppHandle, tauri::menu::Menu<tauri::Wry>)>);
+
+#[cfg(desktop)]
+impl MenuAway {
+    fn new(app: tauri::AppHandle) -> Self {
+        Self(app.remove_menu().ok().flatten().map(|menu| (app, menu)))
+    }
+}
+
+#[cfg(desktop)]
+impl Drop for MenuAway {
+    fn drop(&mut self) {
+        if let Some((app, menu)) = self.0.take() {
+            if let Err(e) = app.set_menu(menu) {
+                eprintln!("{:.3} the menu did not come back: {e}", clock::now_ms());
+            }
+        }
+    }
+}
+
+/// An iPad app has no menu.
+#[cfg(mobile)]
+struct MenuAway;
+
+#[cfg(mobile)]
+impl MenuAway {
+    fn new(_: tauri::AppHandle) -> Self {
+        Self
+    }
+}
+
+/// Ends the sending when dropped, however the sending ends.
+struct Sending {
+    flashing: Flashing,
+    _menu: MenuAway,
+}
+
+impl Drop for Sending {
+    fn drop(&mut self) {
+        self.flashing.0.store(false, Ordering::SeqCst);
+    }
+}
+
+#[derive(Clone, Serialize)]
+#[serde(tag = "state", rename_all = "lowercase")]
+enum FirmwareProgress {
+    Sending { sent: usize },
+    Done,
+    Failed { error: String },
+}
 
 fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -91,7 +164,12 @@ fn midi_open_input(
 }
 
 #[tauri::command]
-fn midi_open_output(midi: State<Midi>, id: String) -> Result<u32, String> {
+fn midi_open_output(
+    midi: State<Midi>,
+    flashing: State<Flashing>,
+    id: String,
+) -> Result<u32, String> {
+    flashing.refuse()?;
     locked(&midi.0).open_output(&id)
 }
 
@@ -131,6 +209,66 @@ fn midi_clock_step(midi: State<Midi>, handle: u32, arp_step: u32) {
     locked(&midi.0).set_clock_step(handle, arp_step);
 }
 
+#[tauri::command]
+fn firmware_support() -> &'static str {
+    firmware::support()
+}
+
+/// Sends `bytes` to the output port `id` on a thread of its own, after closing every port the
+/// page holds. `on_progress` ends with done or failed.
+#[tauri::command]
+fn firmware_send(
+    app: tauri::AppHandle,
+    midi: State<Midi>,
+    flashing: State<Flashing>,
+    id: String,
+    bytes: Vec<u8>,
+    on_progress: Channel<FirmwareProgress>,
+) -> Result<(), String> {
+    firmware::check(&bytes)?;
+    {
+        let mut midi = locked(&midi.0);
+        if !midi.list().outputs.iter().any(|p| p.id == id) {
+            return Err("That MIDI output is gone".into());
+        }
+        if flashing.0.swap(true, Ordering::SeqCst) {
+            return Err("A firmware update is being sent".into());
+        }
+        midi.close_all();
+    }
+    let sending = Sending {
+        flashing: flashing.inner().clone(),
+        _menu: MenuAway::new(app),
+    };
+    std::thread::spawn(move || {
+        let tell = |progress| {
+            if let Err(e) = on_progress.send(progress) {
+                eprintln!(
+                    "{:.3} firmware progress not delivered to the page: {e}",
+                    clock::now_ms()
+                );
+            }
+        };
+        let mut pieces = 0u32;
+        let sent = firmware::open(&id).and_then(|mut write| {
+            firmware::send(&bytes, &mut write, |sent| {
+                pieces += 1;
+                // About four times a second.
+                if pieces.is_multiple_of(25) || sent == bytes.len() {
+                    tell(FirmwareProgress::Sending { sent });
+                }
+            })
+        });
+        // Before the page hears of the end, so that it can open ports at once.
+        drop(sending);
+        tell(match sent {
+            Ok(()) => FirmwareProgress::Done,
+            Err(error) => FirmwareProgress::Failed { error },
+        });
+    });
+    Ok(())
+}
+
 /// Closes everything a previous load of the page left open.
 #[tauri::command]
 fn midi_reset(midi: State<Midi>, watcher: State<Watcher>) {
@@ -157,6 +295,11 @@ fn close_keep_open(closing: State<Closing>) {
     locked(&closing.0).0.keep_open(Instant::now());
 }
 
+/// An iPad app has no window to close: the system ends it.
+#[cfg(mobile)]
+fn destroy(_: &WebviewWindow) {}
+
+#[cfg(desktop)]
 fn destroy(window: &WebviewWindow) {
     if let Err(e) = window.destroy() {
         eprintln!("{:.3} window not closed: {e}", clock::now_ms());
@@ -164,12 +307,17 @@ fn destroy(window: &WebviewWindow) {
 }
 
 /// Holds the window open while the page puts the synth's edit buffers back.
-fn guard_close(window: &WebviewWindow, closing: Closing) {
+fn guard_close(window: &WebviewWindow, closing: Closing, flashing: Flashing) {
     let held = window.clone();
     window.on_window_event(move |event| {
         let WindowEvent::CloseRequested { api, .. } = event else {
             return;
         };
+        // Half a firmware file leaves the synth without a working program.
+        if flashing.on() {
+            api.prevent_close();
+            return;
+        }
         let mut gate = locked(&closing.0);
         let answer = gate.0.request(Instant::now());
         if answer != Answer::Close {
@@ -233,6 +381,8 @@ pub fn run() {
             midi_clock_start,
             midi_clock_step,
             midi_reset,
+            firmware_support,
+            firmware_send,
             close_watch,
             close_hold,
             close_keep_open,
@@ -246,6 +396,8 @@ pub fn run() {
             app.manage(watcher);
             let closing = Closing::default();
             app.manage(closing.clone());
+            let flashing = Flashing::default();
+            app.manage(flashing.clone());
 
             let config = app.config().app.windows[0].clone();
             let downloads = app.path().download_dir().ok();
@@ -263,7 +415,7 @@ pub fn run() {
                     true
                 })
                 .build()?;
-            guard_close(&window, closing);
+            guard_close(&window, closing, flashing);
 
             // Those same builds run the script named by KIWI106_EVAL in the page, to drive tests.
             #[cfg(any(debug_assertions, feature = "test-hooks"))]
@@ -309,6 +461,14 @@ fn save_in(dir: &std::path::Path, name: &str, bytes: &[u8]) -> Result<std::path:
 /// Saves an export, and returns the full path of the file.
 #[tauri::command]
 async fn save_file(app: tauri::AppHandle, name: String, bytes: Vec<u8>) -> Result<String, String> {
+    if cfg!(mobile) {
+        // The app's own folder, which Info.ios.plist shows in Files. Its real path means nothing to anyone.
+        let dir = app.path().document_dir().map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let path = save_in(&dir, &name, &bytes)?;
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        return Ok(format!("{name}, in Files under Kiwi-106 Editor"));
+    }
     let dir = save_dir(app.path().download_dir().ok(), app.path().home_dir().ok()).ok_or("No folder to save in")?;
     save_in(&dir, &name, &bytes).map(|p| p.display().to_string())
 }

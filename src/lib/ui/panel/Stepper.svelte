@@ -92,4 +92,16 @@
     white-space: nowrap;
     letter-spacing: 0.03em;
   }
+
+  :global(.panel-shell-touch) .stepper-label,
+  :global(.panel-shell-touch) .stepper-legend {
+    font-size: 12px;
+  }
+
+  :global(.panel-shell-touch) .stepper-key {
+    width: var(--panel-touch);
+    height: var(--panel-touch);
+    font-size: 12px;
+    line-height: var(--panel-touch);
+  }
 </style>

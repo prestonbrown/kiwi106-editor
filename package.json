@@ -1,7 +1,7 @@
 {
   "name": "kiwi106-editor",
   "private": true,
-  "version": "0.3.1-beta.1",
+  "version": "0.4.0-beta.1",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "scripts": {

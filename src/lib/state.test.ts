@@ -377,6 +377,44 @@ async function working() {
   return { ...t, named, kiwi, work, held, sent, count, reading, atStoredRead, unplug, shown, choose, Cmd };
 }
 
+describe('a firmware update', () => {
+  it('sends the synth nothing from the switching off until it has restarted', async () => {
+    const { app, ports } = await connected();
+    const { FirmwareJob } = await import('./ui/firmwareJob.svelte');
+    app.setClockFrom('Drums');
+    app.noteOn(60);
+    const job = new FirmwareJob(async () => ({
+      channel: <T>(receive: (value: T) => void) => receive,
+      invoke: async <T>(_: string, args?: Record<string, unknown>) => (args!.onProgress as (p: object) => void)({ state: 'done' }) as T,
+    }));
+    await job.open();
+    job.files = [{ kind: 'program', name: 'a.syx', version: null, bytes: Uint8Array.of(0xf0, 0xf7) }];
+    job.prepare();
+    await job.start();
+    const open = ports.opened.length;
+    const nothingSent = () => {
+      expect(ports.opened.every((o) => o.closed)).toBe(true);
+      expect(ports.opened).toHaveLength(open);
+    };
+    const meddle = async () => {
+      await app.connect();
+      await app.connectDemo();
+      await ports.change();
+      nothingSent();
+    };
+    expect(job.step).toBe('load');
+    job.back();
+    await meddle();
+    await job.start();
+    await job.send();
+    job.light(true);
+    expect(job.step).toBe('restart');
+    await meddle();
+    await job.restarted();
+    expect(app.status).toBe('connected');
+  });
+});
+
 describe('pattern and sequence names', () => {
   it('show only the number until the stored slot is read, whatever the edit buffers hold', async () => {
     const t = await working();

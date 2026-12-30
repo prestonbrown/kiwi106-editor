@@ -2,6 +2,12 @@
   import { linkLights, TRAFFIC_MS } from '../connection';
   import { app } from '../state.svelte';
 
+  interface Props {
+    /** One under the other, each with its state in words. */
+    words?: boolean;
+  }
+  let { words = false }: Props = $props();
+
   // Traffic is too busy to redraw on, so it is looked at on a timer.
   let seen = $state.raw({ now: 0, lastIn: -Infinity, lastOut: -Infinity });
   $effect(() => {
@@ -13,10 +19,10 @@
   const lights = $derived(linkLights({ access: app.midiAccess, status: app.status, demo: app.demo, ...seen }));
 </script>
 
-<ul class="link-lights" aria-label="Connection lights">
+<ul class={['link-lights', { 'is-words': words }]} aria-label="Connection lights">
   {#each lights as l (l.id)}
     <li class="link-light" data-state={l.state} title="{l.label}: {l.text}">
-      <span class="link-light-lamp" aria-hidden="true"></span>{l.label}<span class="link-light-spoken">: {l.text}</span>
+      <span class="link-light-lamp" aria-hidden="true"></span>{l.label}<span class={words ? 'link-light-words' : 'link-light-spoken'}><span class="link-light-spoken">: </span>{l.text}</span>
     </li>
   {/each}
 </ul>
@@ -31,6 +37,20 @@
     font-size: 11px;
     color: var(--color-text-dim);
     white-space: nowrap;
+  }
+
+  .link-lights.is-words {
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+  }
+
+  .is-words .link-light {
+    gap: 8px;
+  }
+
+  .link-light-words {
+    color: var(--color-text);
   }
 
   .link-light {

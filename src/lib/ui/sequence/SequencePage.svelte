@@ -93,6 +93,7 @@
   }
 </script>
 
+<!-- U+FE0E after each arrow: iPadOS draws it as an emoji without. -->
 <svelte:window onkeydown={shortcut} />
 
 <div class="seq-page kp-plastic">
@@ -163,8 +164,8 @@
           <button class="seq-key is-blue" disabled={!chosen} onclick={() => editor.copy()}>COPY</button>
           <button class="seq-key is-blue" disabled={!editor.copied.length} onclick={() => editor.paste()}>PASTE</button>
           <button class="seq-key is-blue" disabled={!chosen} onclick={() => editor.remove()}>DELETE</button>
-          <button class="seq-key is-blue" aria-label="Earlier" disabled={!chosen} onclick={() => editor.shift(-1, 0)}>◀</button>
-          <button class="seq-key is-blue" aria-label="Later" disabled={!chosen} onclick={() => editor.shift(1, 0)}>▶</button>
+          <button class="seq-key is-blue" aria-label="Earlier" disabled={!chosen} onclick={() => editor.shift(-1, 0)}>◀︎</button>
+          <button class="seq-key is-blue" aria-label="Later" disabled={!chosen} onclick={() => editor.shift(1, 0)}>▶︎</button>
           <button class="seq-key is-blue" disabled={!chosen} onclick={() => editor.shift(0, 12)}>OCT +</button>
           <button class="seq-key is-blue" disabled={!chosen} onclick={() => editor.shift(0, -12)}>OCT −</button>
           <button class="seq-key is-blue" disabled={!chosen} title="Go to these notes without a new attack" onclick={() => editor.slide()}>SLIDE</button>

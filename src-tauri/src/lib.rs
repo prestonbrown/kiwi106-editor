@@ -2,6 +2,7 @@
 
 pub mod clock;
 mod close;
+pub mod firmware;
 pub mod midi;
 mod monitor;
 pub mod relay;

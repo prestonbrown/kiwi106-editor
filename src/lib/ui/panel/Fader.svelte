@@ -279,4 +279,17 @@
     z-index: var(--z-overlay);
     pointer-events: none;
   }
+
+  :global(.panel-shell-touch) .fader {
+    width: 56px;
+  }
+
+  :global(.panel-shell-touch) .fader-label {
+    font-size: 12px;
+  }
+
+  /* 44 px across for the finger */
+  :global(.panel-shell-touch) .fader-body {
+    gap: 7px;
+  }
 </style>

@@ -15,7 +15,7 @@
   const RX_TX = ['OFF', 'RX', 'TX', 'RX<br>+TX'];
 </script>
 
-<PanelShell designWidth={1500}>
+<PanelShell designWidth={1500} flows>
   {#snippet strip()}
     <span class="kp-strip-legend">PAGE 5 · GLOBAL</span>
     <span class="kp-strip-spacer"></span>
@@ -59,6 +59,9 @@
           <Fader label="MOD<br>WHEEL" value={val('mwLevel')} max={127} onchange={set('mwLevel')} />
           <Fader label="AFTER<br>TOUCH" value={val('atLevel')} max={127} onchange={set('atLevel')} />
           <Fader label="FINE<br>TUNE" value={val('internalTune')} max={127} onchange={set('internalTune')} />
+          <PanelButton led={val('internalTune') === 0} onclick={() => set('internalTune')(0)} width={40} title="Tune with the knob on the back">
+            {#snippet top()}REAR<br />KNOB{/snippet}
+          </PanelButton>
           <PanelButton led={val('keyTransposeDisable') === 0} onclick={toggle('keyTransposeDisable')} width={40} title="Key transpose enabled">
             {#snippet top()}KEY<br />TRANS{/snippet}
           </PanelButton>
@@ -114,5 +117,24 @@
     color: var(--kiwi-print-dim);
     text-transform: uppercase;
     font-size: 12px;
+  }
+
+  /* Sections wrap over the screen and share out each line. */
+  :global(.panel-shell-touch) .global-grid {
+    row-gap: 6px;
+  }
+
+  :global(.panel-shell-touch) .global-grid > :global(.panel-section) {
+    flex: 1 1 auto;
+  }
+
+  :global(.panel-shell-touch) .global-grid :global(.kp-row) {
+    flex-wrap: wrap;
+    justify-content: space-around;
+    gap: 14px 10px;
+  }
+
+  :global(.panel-shell-touch) .global-grid :global(.kp-keys) {
+    gap: 4px;
   }
 </style>

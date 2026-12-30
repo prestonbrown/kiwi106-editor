@@ -65,4 +65,18 @@
       inset 0 -1px 0 var(--btn-edge),
       0 1px 2px rgb(0 0 0 / 0.5);
   }
+
+  :global(.panel-shell-touch) .panel-button {
+    width: max(var(--pb-w), var(--panel-touch));
+  }
+
+  :global(.panel-shell-touch) .panel-button-key {
+    width: 100%;
+    height: var(--panel-touch);
+  }
+
+  :global(.panel-shell-touch) .panel-button-top,
+  :global(.panel-shell-touch) .panel-button-bottom {
+    font-size: 11px;
+  }
 </style>

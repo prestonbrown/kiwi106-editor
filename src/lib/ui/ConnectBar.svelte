@@ -42,7 +42,7 @@
     <p>Connecting finds the Kiwi-106 on your MIDI ports.</p>
     <ul>
       <li>Leave ports on Any to try every pair, or pick the pair it is cabled to.</li>
-      <li>Needs both MIDI cables: synth Out to computer In, and computer Out to synth In.</li>
+      <li>Needs both MIDI cables: synth Out to interface In, and interface Out to synth In.</li>
       {#if !inDesktopApp()}<li>The browser asks once to use MIDI. Allow it.</li>{/if}
       <li>No answer: check that SysEx is on (Patch 1 (9) on the synth).</li>
       <li>Clock lets a drum machine set the tempo. Keep this page open while you use it.</li>

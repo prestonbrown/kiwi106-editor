@@ -5,6 +5,19 @@ Measured on one synth, over MIDI, by reading settings back and by recording the 
 One synth is one synth: treat numbers as typical, not guaranteed. Entries marked *unsure* need a second look.
 Most of it was measured on firmware 2.04. What was checked again on 2.07 says so.
 
+## Firmware files
+
+- A file is one SysEx message: `F0 00 21 16 60 03 <cmd> 00 00`, then Intel HEX lines in ASCII (CR LF), then `F7`. Command `$60` is the boot
+  loader, `$61` the program. The last line is `:00000001FF`. The version is only in the file's name.
+- The copies that come with Vyzex Kiwi-106 have `7F 7F 7F` where the maker's number `00 21 16` belongs.
+- The synth takes a file only in load mode, where it answers nothing. Send it as one unbroken SysEx below cable speed: 2600 bytes a second.
+- 2.07 needs boot loader 2.03: boot file first, then program.
+- midir cannot send a SysEx in pieces on Linux or Windows. On Linux the editor writes to the rawmidi port: the sequencer drops bytes
+  from a full port without a word. See `src-tauri/src/firmware.rs`.
+- macOS drops a byte from every piece of a SysEx that does not divide by three. It also sends a MIDI-CI question
+  (`F0 7E 7F 0D 70`) to every port when MIDI starts up, even into the middle of another message.
+- Checked over a cable from one interface to another, on Linux and macOS 15: both files of 2.07 arrive byte for byte.
+
 ## Firmware 2.07 against 2.04
 
 - Stored patches, patterns and sequences came through the update unchanged.
