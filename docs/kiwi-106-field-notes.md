@@ -121,11 +121,18 @@ It runs about 0.3% slow at the settings in the middle.
 - With more than one octave, a chord that holds both ends of an octave plays that note twice in a row.
 - Full swing: 184 and 90 ms at 110 BPM, two to one.
 - Unison works with the arp and the sequencer.
+- **Up/down can get stuck on one wrong note** (2.07). When all keys of a chord arrive within about 2 ms while the MIDI clock runs, as from a DAW, it
+  repeats note 24 until the next keys. Keys 150 ms apart, or pressed before the clock starts, play right. Up and As Played are fine.
+- A new chord under Hold does not restart the cycle. In Up it goes on from the same place in the order.
 - Random is truly random: no repeating cycle in 200 notes over three octaves.
 - Hold keeps the arpeggio going after the keys are released, and a new chord replaces the old one.
 
 ## Sequencer
 
+- **Start (`FA`) puts a sequence back to step 1, and Stop (`FC`) stops it** (2.07, clock source MIDI). With the sound and the sequence loaded and no
+  clock running, step 1 sounds on the sixth clock tick after the clock starts.
+- With key-down play on, the held key sounds under the sequence, and the first step comes up to one step late. Auto-transpose
+  with short taps is tighter.
 - Loading a sound while a sequence plays waits until the sequence loops.
 - Transpose (`$65`) only works while auto-transpose is on.
 - The dump's length byte (after the null byte and the 20-byte name) counts from zero: 76 steps is 75. One too many
@@ -177,6 +184,7 @@ It runs about 0.3% slow at the settings in the middle.
 
 - **The filter's LFO slider gives a quarter of the range**: 0.88 octaves each way at full. Aftertouch adds up to 0.88 and the mod wheel up
   to 1.76, when the patch sends them to the VCF. All three together reach 3.5 octaves, as far as the slider of a Juno-106.
+- **The mod wheel does not open the filter.** With *Mod wheel → VCF* on, it adds LFO wobble. To sweep the filter, move the cutoff itself: see below.
 - **LFO 2 in Plus mode stops**, and holds its lowest value, unless it is synced to the clock. A synced LFO 2 set to Plus
   still swings both ways. LFO 1's Plus mode works. Looks like a firmware fault.
 - **LFO 2's tempo sync runs no faster than a dotted quarter.** 1/2 is right. Set to 1/4, 1/8 or 1/16 it always runs at a dotted quarter (820 ms at
@@ -185,6 +193,15 @@ It runs about 0.3% slow at the settings in the middle.
 - Free-running rate: 1500 is about 3.6 Hz, 2500 is 6.2 Hz, 3500 is 15 Hz.
 - The rate moves in steps: 1950 is 4.69 Hz, 2050 to 2140 is 5.09 Hz, 2230 to 2310 is 5.56 Hz.
 - DCO LFO amount 215 is a vibrato of about 14 cents each way (sine).
+
+## Sweeping the filter over MIDI
+
+- NRPN 41 sets the cutoff with all 12 bits while notes play: CC 99 = 96, CC 98 = 41, then CC 6 = value >> 5 and
+  CC 38 = (value & 31) << 2. Tried on 2.07: the edit buffer holds the exact value after it.
+- One message every 30 ms, none in the last 6 ms before a note, gave a smooth sweep under a bass in 16ths at 108 BPM.
+- About 290 steps are an octave, so an even ramp of the value sounds even.
+- On a bass around A1 the useful range was about 900 to 2200. Lower leaves only the fundamental, higher changes nothing.
+- A loud sub hides the sweep, because it has little for the filter to take away. Sub 1100 with the saw on worked, sub 2800 did not.
 
 ## Voices
 
