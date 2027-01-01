@@ -131,8 +131,7 @@ It runs about 0.3% slow at the settings in the middle.
 
 - **Start (`FA`) puts a sequence back to step 1, and Stop (`FC`) stops it** (2.07, clock source MIDI). With the sound and the sequence loaded and no
   clock running, step 1 sounds on the sixth clock tick after the clock starts.
-- With key-down play on, the held key sounds under the sequence, and the first step comes up to one step late. Auto-transpose
-  with short taps is tighter.
+- With key-down play on, the first step comes up to one step after the key. Auto-transpose with short taps is tighter.
 - Loading a sound while a sequence plays waits until the sequence loops.
 - Transpose (`$65`) only works while auto-transpose is on.
 - The dump's length byte (after the null byte and the 20-byte name) counts from zero: 76 steps is 75. One too many
