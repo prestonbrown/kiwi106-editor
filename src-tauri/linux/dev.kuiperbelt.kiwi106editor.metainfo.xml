@@ -6,7 +6,7 @@
   <project_license>GPL-3.0-or-later</project_license>
 
   <name>Kiwi-106 Editor</name>
-  <summary>Patch editor and librarian for the Kiwi-106</summary>
+  <summary>Free editor, sequencer, librarian and DAW plugin for the Kiwi-106</summary>
 
   <developer id="dev.kuiperbelt">
     <name>Preston Brown</name>

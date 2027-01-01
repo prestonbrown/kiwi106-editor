@@ -41,8 +41,8 @@
     "targets": ["appimage", "deb", "rpm", "nsis", "dmg"],
     "category": "Music",
     "license": "GPL-3.0-or-later",
-    "shortDescription": "Patch editor and librarian for the Kiwi-106",
-    "longDescription": "An unofficial patch editor and librarian for the Kiwi-106 upgrade to the Juno-106.",
+    "shortDescription": "Free editor, sequencer, librarian and DAW plugin for the Kiwi-106",
+    "longDescription": "Free editor, sequencer, librarian and DAW plugin for the Kiwi-106 upgrade to the Juno-106. Unofficial.",
     "linux": {
       "deb": {
         "depends": ["libasound2t64 | libasound2"],

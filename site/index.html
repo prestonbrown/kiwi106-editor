@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kiwi-106 Editor</title>
-<meta name="description" content="A free editor and librarian for the Kiwi-106 upgrade to the Juno-106. Runs on Linux, Windows and Mac, or in your browser.">
+<meta name="description" content="Free editor, sequencer, librarian and DAW plugin for the Kiwi-106 upgrade to the Juno-106. Runs on Linux, Windows and Mac, or in your browser.">
 <meta property="og:title" content="Kiwi-106 Editor">
-<meta property="og:description" content="A free editor and librarian for the Kiwi-106 upgrade to the Juno-106.">
+<meta property="og:description" content="Free editor, sequencer, librarian and DAW plugin for the Kiwi-106 upgrade to the Juno-106.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://prestonbrown.github.io/kiwi106-editor/">
 <meta property="og:image" content="https://prestonbrown.github.io/kiwi106-editor/img/share.jpg">
@@ -34,6 +34,7 @@ p{margin:0;max-width:62ch;color:var(--soft)}
 .home-hero{background:var(--panel);border-top:14px solid var(--red);padding:clamp(32px,5vw,64px) 0 0}
 .home-lead{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:20px 56px;align-items:end;padding:0 max(5vw,16px);max-width:calc(1240px + 10vw);margin:auto}
 .home-lead p{font-size:18px;color:var(--ink)}
+.home-more{margin-top:12px}
 .home-keys{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
 .home-key{display:inline-flex;align-items:center;min-height:50px;padding:0 22px;border-radius:4px;background:var(--cream);color:var(--dark);font-weight:700;text-decoration:none;border-bottom:4px solid #b3a478}
 .home-key-main{background:var(--orange);border-bottom-color:#c96f14}
@@ -68,12 +69,13 @@ a:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 <main>
 <section class="home-hero">
   <div class="home-lead">
-    <h1>Patch editor and librarian for the Kiwi-106</h1>
+    <h1>Free editor, sequencer, librarian and DAW plugin for the Kiwi-106</h1>
     <div>
-      <p>For Juno-106s with the Kiwitechnics upgrade. Runs on Linux, Windows and Mac, in Chrome, or in your DAW as a VST3 or AU. Free and open source.</p>
+      <p>For Juno-106s with the Kiwitechnics upgrade. It also tests the six voices and updates the synth's firmware.</p>
+      <p class="home-more">Runs on Linux, Windows and Mac, in Chrome, or in your DAW as a VST3 or AU. Open source, with no trial period and no account.</p>
       <div class="home-keys">
         <a class="home-key home-key-main" href="app/?demo">Try the demo</a>
-        <a class="home-key" href="#download">Download the beta</a>
+        <a class="home-key" href="#download">Download the free beta</a>
       </div>
     </div>
   </div>
@@ -97,6 +99,7 @@ a:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
       <h2>Sequencer</h2>
       <p>A piano roll for the Kiwi's 8 sequences, up to 124 steps with six notes per step. It edits the 8 patterns too, and imports and exports MIDI files.</p>
       <p>Cutoff, volume, portamento and envelope times can change per step. The Kiwi can't store those, so the editor sends them during playback.</p>
+      <p>A drum machine connected to the computer can set the tempo.</p>
     </div>
     <a href="manual/img/sequence.webp"><img class="home-shot" src="manual/img/sequence.webp" width="1600" height="1080" loading="lazy" alt="The Sequence page with a bass line, chords and a cutoff lane"></a>
   </div>
@@ -127,9 +130,10 @@ a:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 <section class="home-band">
   <div class="home-in home-row">
     <div>
-      <h2>Voice diagnostics</h2>
+      <h2>Diagnostics and firmware updates</h2>
       <p>Plays each of the six voices, measures its level and filter tuning through your audio input, and lists the ones that are off, with the trimmer number.</p>
       <p>Also has a scope, and a meter for calibration.</p>
+      <p>The desktop app can update the synth's firmware on Linux and Mac. It checks the files from Kiwitechnics and takes you through each step. <a href="manual/#firmware">Firmware update</a></p>
     </div>
     <a href="img/diagnostics.webp"><img class="home-shot" src="img/diagnostics.webp" width="1500" height="885" loading="lazy" alt="The Diagnostics page after a voice test"></a>
   </div>
@@ -138,6 +142,7 @@ a:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 <section class="home-band home-low" id="download">
   <div class="home-in">
     <h2>Download</h2>
+    <p class="home-need">Everything here is free, the plugin too. There is no paid version.</p>
     <p class="home-need">Needs a Juno-106 with the Kiwi-106 upgrade and a MIDI interface, IN and OUT both connected. This is a beta: back up your synth first.</p>
     <ul class="home-gets">
       <li><h3><a href="app/">Browser</a></h3><p>Chrome or Edge on a computer.</p></li>

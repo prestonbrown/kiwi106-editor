@@ -1,6 +1,7 @@
 # Kiwi-106 Editor
 
-A patch editor and librarian for the Kiwitechnics Kiwi-106 upgrade to the Roland Juno-106.
+Free editor, sequencer, librarian and DAW plugin for the Kiwitechnics Kiwi-106 upgrade to the Roland Juno-106.
+It also tests the synth's six voices and updates its firmware.
 
 ## Try it in your browser
 

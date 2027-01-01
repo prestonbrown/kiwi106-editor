@@ -3,7 +3,7 @@ name = "kiwi106-editor"
 version = "0.4.0-beta.1"
 edition = "2021"
 rust-version = "1.95"
-description = "Patch editor and librarian for the Kiwi-106"
+description = "Free editor, sequencer, librarian and DAW plugin for the Kiwi-106"
 license = "GPL-3.0-or-later"
 publish = false
 

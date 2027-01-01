@@ -2,7 +2,7 @@
 Type=Application
 Name=Kiwi-106 Editor
 GenericName=Synthesizer Patch Editor
-Comment=Patch editor and librarian for the Kiwi-106
+Comment=Free editor, sequencer, librarian and DAW plugin for the Kiwi-106
 Exec={{exec}}
 Icon={{icon}}
 Terminal=false
